@@ -661,7 +661,7 @@
                 <div class="bf-col bf-main">
 
                 <!-- v21.14: Simple asks what you had, as tiles (the same methods as the menu below) -->
-                <div class="simple-only sm-block"><label>What did you have?</label><div class="sm-methods" id="simple-methods" role="radiogroup" aria-label="What did you have?"></div></div>
+                <div class="simple-only sm-block"><label>What did you have?</label><div class="sm-methods" id="simple-methods" role="radiogroup" aria-label="What did you have?"></div><div class="sm-kinds" id="simple-kinds" hidden></div></div>
 
                 <div class="brew-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:1.2rem;">
                     <div>
@@ -754,7 +754,7 @@
                     <div id="taste-tip"></div>
                 </section>
                 <section class="taste-card">
-                    <div class="taste-head"><h3>Tasting notes</h3><p>Family, then group, then the exact note. Tap the dots for how strong it was.</p></div>
+                    <div class="taste-head"><h3>Tasting notes</h3><p id="notes-help">Family, then group, then the exact note. Tap the dots for how strong it was.</p></div>
                     <div id="note-hints"></div>
                     <div id="note-wheel" class="note-wheel"></div>
                     <div id="note-tray"></div>
@@ -769,9 +769,6 @@
 
                 </div>
                 <div class="bf-col bf-end">
-                <!-- v21.14: Simple's stars and a few words to tap -->
-                <div class="simple-only sm-block"><label>Your rating</label><div class="sm-stars" id="simple-stars"></div></div>
-                <div class="simple-only sm-block"><label>In a few words</label><div class="sm-words" id="simple-words"></div></div>
                 <label id="notes-label">Observations</label>
                 <textarea name="notes" rows="2" oninput="app.renderTasteTip()"></textarea>
 

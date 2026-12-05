@@ -93,7 +93,7 @@
                 const kinds = METHOD_KINDS[method] || [];
                 const field = {
                     // v21.6: the kind of shot or brew (optional)
-                    sub: kinds.length ? `<div><label>Kind</label><select name="sub" onchange="app.methodExtras.sub = this.value">${['', ...kinds].map(v => `<option value="${this.esc(v)}"${v === (x.sub || '') ? ' selected' : ''}>${this.esc(v || METHOD_KIND_NONE[method] || 'Choose…')}</option>`).join('')}</select></div>` : '',
+                    sub: kinds.length ? `<div><label>${method === 'Café' ? 'Drink' : 'Kind'}</label><select name="sub" onchange="app.methodExtras.sub = this.value">${['', ...kinds].map(v => `<option value="${this.esc(v)}"${v === (x.sub || '') ? ' selected' : ''}>${this.esc(v || METHOD_KIND_NONE[method] || 'Choose…')}</option>`).join('')}</select></div>` : '',
                     brewer: `<div><label>Brewer</label><select name="brewer" onchange="app.methodExtras.brewer = this.value">${['', 'V60', 'Kalita Wave', 'Chemex', 'Origami', 'April', 'Orea', 'Other'].map(v => `<option value="${v}"${v === x.brewer ? ' selected' : ''}>${v || 'Choose…'}</option>`).join('')}</select></div>`,
                     temp: `<div><label>Water temp (°C)</label><input type="number" name="temp" min="0" max="212" step="any" inputmode="numeric" placeholder="${p.tea && this.teaTempHint ? this.teaTempHint() : 94}" value="${this.esc(x.temp)}" oninput="app.methodExtras.temp = this.value; app.paintTempF(this)"><small class="temp-f" aria-live="polite">${this.tempFText(x.temp)}</small></div>`,
                     // v17.0: tea

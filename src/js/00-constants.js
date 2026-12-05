@@ -43,7 +43,7 @@
             'Phin': { dose: 'Dose (g)', yld: 'Water (g)', time: 'Drip time (s)', ratio: 5, extras: ['sub', 'temp', 'press', 'condensed'], recipes: true, drip: [240, 360] },
             // v21.14 (simple mode, Dec 5: "or buying a coffee"): a cup someone else made. Nothing to weigh, grind or time: the
             // Log asks only how it tasted (noNumbers hides the recipe boxes and the timer)
-            'Café': { dose: 'Dose (g)', yld: 'Drink (g)', time: 'Time (s)', ratio: 2, extras: [], recipes: false, noGrind: true, noTime: true, noRoastDate: true, noNumbers: true }
+            'Café': { dose: 'Dose (g)', yld: 'Drink (g)', time: 'Time (s)', ratio: 2, extras: ['sub'], recipes: false, noGrind: true, noTime: true, noRoastDate: true, noNumbers: true }
         };
         // v21.6: the kinds of each method (Maceo, Nov 4: "different types of espressos like turbo shots soup shots salami maybe as a
         // sub catagory of espresso ... and add subcategories for other brew methods if it's applicable"). Optional; nothing picked
@@ -54,9 +54,10 @@
             'Cold Brew': ['Immersion', 'Slow drip'],
             'OXO Rapid Brewer': ['Hot', 'Cold'],
             'Instant': ['Iced'],
-            'Phin': ['Iced']   // v21.13
+            'Phin': ['Iced'],   // v21.13
+            'Café': ['Latte', 'Iced latte', 'Cappuccino', 'Flat white', 'Cortado', 'Americano', 'Espresso', 'Mocha', 'Drip coffee', 'Cold brew']   // v21.14: what you ordered (Maceo, Dec 5: "have options for type of coffees from a cafe")
         };
-        const METHOD_KIND_NONE = { 'Espresso': 'Regular shot', 'Pour Over': 'Hot', 'Cold Brew': 'Choose…', 'OXO Rapid Brewer': 'Choose…', 'Instant': 'Hot', 'Phin': 'Hot' };
+        const METHOD_KIND_NONE = { 'Espresso': 'Regular shot', 'Pour Over': 'Hot', 'Cold Brew': 'Choose…', 'OXO Rapid Brewer': 'Choose…', 'Instant': 'Hot', 'Phin': 'Hot', 'Café': 'Choose…' };
         // v21.13: a phin's press insert: resting on the grounds by its own weight, or screwed down onto them (tighter drips slower)
         const PHIN_PRESSES = ['Gravity', 'Screw-down'];
         const STEP_KINDS = {

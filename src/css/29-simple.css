@@ -8,34 +8,27 @@
 
         /* Simple hides the rest (hidden, not cleared) */
         #brew-modal:not(.is-simple) .simple-only { display: none !important; }
-        #brew-modal.is-simple :is(.timer-hero, .brew-grid-2, .roast-row, #next-shot-hint, #equipment-container, #recipe-card, #recipe-fields, #method-extras, .bf-taste, #rating-label, .rating-slider-group, .toggle-row, #log-draft-btn, .photo-upload-card .custom-flavor-note, .photo-preview.empty, .share-help, .shot-log-head) { display: none !important; }
+        #brew-modal.is-simple :is(.timer-hero, .brew-grid-2, .roast-row, #next-shot-hint, #equipment-container, #recipe-card, #recipe-fields, #method-extras, .toggle-row, #log-draft-btn, .photo-upload-card .custom-flavor-note, .photo-preview.empty, .share-help, .shot-log-head) { display: none !important; }
         #brew-modal.no-numbers #equipment-container { display: none !important; }   /* (a café's cup wasn't made on your gear) */
         #brew-modal .sm-block { margin-bottom: 1.4rem; }
-        #brew-modal.is-simple .photo-upload-card { margin-bottom: 1.4rem; }
         #brew-modal .sm-block > label { margin-top: 0; }
+        #brew-modal.is-simple .photo-upload-card { margin-bottom: 1.4rem; }
 
-        /* what you had: the methods as tiles */
-        #brew-modal .sm-methods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-        #brew-modal .sm-method { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; min-width: 0; margin: 0; padding: 9px 3px 8px; border-radius: 16px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.15; text-align: center; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        #brew-modal .sm-method .icon { width: 23px; height: 23px; flex: none; }
+        /* what you had: a few everyday methods as tiles */
+        #brew-modal .sm-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+        #brew-modal .sm-method { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 70px; min-width: 0; margin: 0; padding: 10px 4px 9px; border-radius: 16px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.15; text-align: center; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #brew-modal .sm-method .icon { width: 24px; height: 24px; flex: none; }
         #brew-modal .sm-method span { display: block; max-width: 100%; }
-        #brew-modal .sm-method.tight span { font-size: 10.5px; letter-spacing: -0.2px; }   /* (one long word: AeroPress) */
         #brew-modal .sm-method[aria-checked="true"] { background: var(--send, var(--nl-matcha)); color: var(--sendfg, #fff); border-color: transparent; }
         #brew-modal .sm-methods.sm-ask { animation: sm-ask 0.5s ease 2; border-radius: 18px; }
         @keyframes sm-ask { 50% { box-shadow: 0 0 0 3px var(--k, var(--nl-matcha)); } }
 
-        /* stars: tap one (the same one again takes it off) */
-        #brew-modal .sm-stars { display: flex; gap: 4px; margin-top: 4px; }
-        #brew-modal .sm-star { width: 50px; height: 50px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        #brew-modal .sm-star .icon { width: 40px; height: 40px; fill: none; stroke: var(--l, var(--nl-muted)); stroke-width: 1.3; opacity: 0.7; transition: transform 0.15s ease; }
-        #brew-modal .sm-star.on .icon, #brew-modal .sm-star.half .icon { fill: var(--nl-gold); stroke: var(--nl-gold); opacity: 1; }
-        #brew-modal .sm-star.half .icon { opacity: 0.5; }
-        #brew-modal .sm-star:active .icon { transform: scale(0.88); }
-
-        /* a few words to tap */
-        #brew-modal .sm-words { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-        #brew-modal .sm-word { height: 36px; min-height: 0; margin: 0; padding: 0 15px; border-radius: 18px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        #brew-modal .sm-word[aria-pressed="true"] { background: var(--send, var(--nl-matcha)); color: var(--sendfg, #fff); border-color: transparent; }
+        /* Café: what you got */
+        #brew-modal .sm-kinds { margin-top: 14px; }
+        #brew-modal .sm-kinds[hidden] { display: none; }
+        #brew-modal .sm-kind-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        #brew-modal .sm-kind { height: 36px; min-height: 0; margin: 0; padding: 0 15px; border-radius: 18px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #brew-modal .sm-kind[aria-pressed="true"] { background: var(--send, var(--nl-matcha)); color: var(--sendfg, #fff); border-color: transparent; }
 
         /* the one-time bubble under the switch */
         #brew-modal .simple-hint { position: absolute; right: 0; top: calc(100% + 10px); z-index: 6; width: min(290px, calc(100vw - 64px)); padding: 15px 16px 13px; border-radius: 20px; background: var(--box, var(--nl-surface)); color: var(--t, var(--nl-ink)); border: 1px solid var(--hl, var(--nl-line)); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18); text-align: left; }
