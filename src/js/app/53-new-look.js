@@ -679,9 +679,10 @@
                 const words = this.getBrewNotes(brew);
                 const tasted = this.tastedKeys(brew);
                 const taste = shape || tasted.length ? `<div class="nl-box nls-taste">${shape ? this.nlSpinHtml(brew, fam, { cls: 'nls-tshape', labels: true, lines: true, drag: true }) : ''}${(d => d ? `<p class="nls-desc">${this.esc(d)}</p>` : '')(this.describeCup(this.shapeValues(brew), tasted, this.extractFlavors(brew), this.noteIntensities(brew), kind))}${tasted.map(k => { const val = this.tasteValue(brew, k); return `<div class="nl-srow"><span>${this.esc(this.tasteLabel(k, kind))}</span><span class="nl-bar"><i style="width:${Math.max(4, val * 10)}%;background:${FlavorShape.COLORS[k]}"></i></span><span class="nl-num">${this.esc(this.fmtNum(val, 1))}</span></div>`; }).join('')}</div>` : '';
-                const prev = shared ? null : this.previousBrewFor(brew);
+                const plain = this.isPlainBrew && this.isPlainBrew(brew);   // v21.14: logged in Simple, or a café cup
+                const prev = shared || plain ? null : this.previousBrewFor(brew);
                 const vs = prev ? `<div class="nl-box nls-vs">${this.renderVsPane(brew)}</div>` : '';
-                const next = shared ? '' : `<div class="nls-next">${this.renderNextPane(brew)}</div>`;
+                const next = shared || plain ? '' : `<div class="nls-next">${this.renderNextPane(brew)}</div>`;
                 const comments = shared ? [] : this.normalizeCommentList(brew.comments, `brew-${id}`, brew.date);
                 const bar = `<div class="nls-top nl-navbar"${ph ? ' data-photo' : ''}><button type="button" class="nl-glass" onclick="app.closeSession()" aria-label="Back"><svg class="nl-ic"><use href="#i-arrow-left"/></svg></button><div class="nl-tright"><button type="button" class="nl-glass" onclick="app.shareItem('session', '${app.escJs(id)}', event)" aria-label="Share"><svg class="nl-ic"><use href="#i-share-2"/></svg></button>${more}<button type="button" class="nl-glass" onclick="app.openSettings()" aria-label="Settings"><svg class="nl-ic"><use href="#i-gear"/></svg></button></div></div>`;
                 return `${shared ? '' : bar}

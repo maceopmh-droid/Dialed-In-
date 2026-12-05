@@ -74,7 +74,15 @@
                     form.time.required = !noTime;
                     if (noTime) form.time.value = '';
                 }
-                const modal = document.getElementById('brew-modal'); if (modal) modal.classList.toggle('no-time', noTime);
+                // v21.14: no numbers at all (Café): no recipe boxes, nothing to pin as a favorite recipe
+                const noNums = !tea && !!p.noNumbers, rf = document.getElementById('recipe-fields');
+                if (rf) rf.hidden = noNums;
+                if (form.dose) { form.dose.required = noNums ? false : !tea; if (noNums) form.dose.value = ''; }
+                if (form.yield) { form.yield.required = !noNums; if (noNums) form.yield.value = ''; }
+                const fav = document.getElementById('isMasterInput'), favRow = fav && fav.closest('.toggle-row');
+                if (favRow) favRow.hidden = noNums;
+                if (noNums && fav) fav.checked = false;
+                const modal = document.getElementById('brew-modal'); if (modal) { modal.classList.toggle('no-time', noTime); modal.classList.toggle('no-numbers', noNums); }
                 const roast = modal && modal.querySelector('.roast-row'); if (roast) roast.hidden = tea || !!p.noRoastDate;   // (no roast date on a tea or a jar of instant)
             },
 
@@ -85,7 +93,7 @@
                 const kinds = METHOD_KINDS[method] || [];
                 const field = {
                     // v21.6: the kind of shot or brew (optional)
-                    sub: kinds.length ? `<div><label>Kind</label><select name="sub" onchange="app.methodExtras.sub = this.value">${['', ...kinds].map(v => `<option value="${this.esc(v)}"${v === (x.sub || '') ? ' selected' : ''}>${this.esc(v || METHOD_KIND_NONE[method] || 'Choose…')}</option>`).join('')}</select></div>` : '',
+                    sub: kinds.length ? `<div><label>${method === 'Café' ? 'Drink' : 'Kind'}</label><select name="sub" onchange="app.methodExtras.sub = this.value">${['', ...kinds].map(v => `<option value="${this.esc(v)}"${v === (x.sub || '') ? ' selected' : ''}>${this.esc(v || METHOD_KIND_NONE[method] || 'Choose…')}</option>`).join('')}</select></div>` : '',
                     brewer: `<div><label>Brewer</label><select name="brewer" onchange="app.methodExtras.brewer = this.value">${['', 'V60', 'Kalita Wave', 'Chemex', 'Origami', 'April', 'Orea', 'Other'].map(v => `<option value="${v}"${v === x.brewer ? ' selected' : ''}>${v || 'Choose…'}</option>`).join('')}</select></div>`,
                     temp: `<div><label>Water temp (°C)</label><input type="number" name="temp" min="0" max="212" step="any" inputmode="numeric" placeholder="${p.tea && this.teaTempHint ? this.teaTempHint() : 94}" value="${this.esc(x.temp)}" oninput="app.methodExtras.temp = this.value; app.paintTempF(this)"><small class="temp-f" aria-live="polite">${this.tempFText(x.temp)}</small></div>`,
                     // v17.0: tea

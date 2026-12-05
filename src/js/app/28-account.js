@@ -183,7 +183,7 @@
                     s.name = p.name;
                     this.user = p.name;
                     this.setUserColor(p.name, s.color || this.wlFreeColor(), true);
-                    s.step = 'gear';
+                    s.step = 'logmode';   // (v21.14: then Simple or Detailed, then gear)
                     this.renderWelcome();
                 });
             },

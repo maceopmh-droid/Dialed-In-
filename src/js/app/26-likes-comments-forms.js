@@ -341,6 +341,7 @@
             handleBrewSubmit(event) {
                 event.preventDefault();
                 const form = event.target;
+                if (this.simpleReady && !this.simpleReady(form)) return;   // v21.14: Simple asks only what you had
                 const id = form.elements.id.value || `${Date.now()}`;
                 const existing = this.brews.get(id);
 
@@ -411,19 +412,21 @@
                     flavors,
                     rating: this.normalizeRating(form.rating.value),
                     photo: this.normalizePhoto(this.draftPhoto),
-                    ...(this.acctOn() && this.share ? { audience: this.share.audience, noteAudience: this.share.noteAudience, photoAudience: this.share.photoAudience, helpWanted: Boolean(this.share.helpWanted) } : {}),   // v14.2: who sees it (new backend); v14.5: asking for help
+                    ...(this.acctOn() && this.share ? { audience: this.share.audience, noteAudience: this.share.noteAudience, photoAudience: this.share.photoAudience, helpWanted: Boolean(this.share.helpWanted) && !this.logSimple } : {}),   // (v21.14: Simple doesn't ask for dialing-in help)   // v14.2: who sees it (new backend); v14.5: asking for help
                     equipment: keepGear ? (Array.isArray(existing.equipment) ? existing.equipment : []) : selectedEquipment,
                     equipmentSnapshot,
                     likes: existing ? (existing.likes || []) : [],
                     comments: existing ? (existing.comments || []) : [],
-                    ...(seedMaster ? { masterGrind: String(seedMaster.grind || '') } : {})
+                    ...(seedMaster ? { masterGrind: String(seedMaster.grind || '') } : {}),
+                    ...(this.logSimple ? { simple: true } : {})   // v21.14: logged in Simple (no numbers to coach by)
                 }, existing);
                 if (existing) {   // fields this form doesn't show (and ones future versions add) stay as they were
-                    const managed = new Set([...Object.keys(payload), 'temp', 'brewer', 'inverted', 'heat', 'preheated', 'sub', 'press', 'condensed', 'recipeName', 'timeUnit', 'steeps', 'teabag', 'bags', 'rinse', 'style', 'milk', 'mix', 'actor', 'actorColor', 'eventAt', 'commentMeta']);   // (v17.0: a tea's steeps, teabags, rinse, matcha style and milk too)
+                    const managed = new Set([...Object.keys(payload), 'temp', 'brewer', 'inverted', 'heat', 'preheated', 'sub', 'press', 'condensed', 'recipeName', 'timeUnit', 'steeps', 'teabag', 'bags', 'rinse', 'style', 'milk', 'mix', 'simple', 'actor', 'actorColor', 'eventAt', 'commentMeta']);   // (v17.0: a tea's steeps, teabags, rinse, matcha style and milk too)
                     Object.keys(existing).forEach(k => { if (!managed.has(k) && existing[k] !== undefined) payload[k] = existing[k]; });
                 }
 
                 if (this.applyShotForm) this.applyShotForm(payload, id, existing);   // v16.9: a shot from the espresso machine
+                if (!existing && this.rememberLogMode) this.rememberLogMode(this.logSimple ? 'simple' : 'detailed');   // v21.14: the mode you log in sticks
                 this.push(payload);
                 this.resetTimer();
                 this.closeModals();
@@ -443,7 +446,7 @@
                 const profile = this.getMasterProfile(brew);
                 form.elements.id.value = brew.id;
                 // v17.0: a tea's master recipe: the tea methods, and no grind
-                const tea = this.isTeaBrew(brew), methods = this.methodsFor(tea ? 'tea' : 'coffee');
+                const tea = this.isTeaBrew(brew), methods = this.methodsFor(tea ? 'tea' : 'coffee').filter(m => tea || !this.methodProfile(m).noNumbers);   // (v21.14: no Café)
                 form.method.innerHTML = methods.map(m => `<option value="${this.esc(m)}">${this.esc(this.methodMenuLabel ? this.methodMenuLabel(m) : this.methodLabel(m))}</option>`).join('');
                 form.method.value = methods.includes(profile.method) ? profile.method : methods.includes(brew.method) ? brew.method : methods[0];
                 form.grind.value = profile.grind ?? '';
@@ -637,6 +640,7 @@
                 this._eqAtOpen = Array.from(document.querySelectorAll('#equipment-selector .equipment-checkbox:checked')).map(cb => cb.value).sort().join('|');
                 document.getElementById('brew-modal-title').innerText = 'Edit Session';
                 this.openModal('brew-modal');
+                if (this.applyLogMode) this.applyLogMode(brew);   // v21.14: in the mode it was logged in
             },
 
             deleteBean() {
@@ -753,6 +757,7 @@
                 this.bindTasteSliders();
                 this.renderTasteSection();
                 this.renderNotePicker();
+                if (this.applyLogMode) this.applyLogMode(prefill);   // v21.14: Simple or Detailed
             },
 
             openModal(id) {

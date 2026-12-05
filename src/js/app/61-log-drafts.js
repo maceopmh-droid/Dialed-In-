@@ -34,7 +34,7 @@
                     notes: num('notes'), rating: num('rating'), verdict: form.verdict ? form.verdict.value : '', isMaster: !!(document.getElementById('isMasterInput') || {}).checked,
                     roastDate: form.roastDate ? String(form.roastDate.value || '') : '', equipment: eq, recipeName: this.recipeName || '',
                     ...(this.collectMethodExtras ? this.collectMethodExtras(method) : {}),
-                    photo, share: this.share ? { ...this.share } : null
+                    photo, share: this.share ? { ...this.share } : null, simple: !!this.logSimple   // (v21.14: opens again in the same mode)
                 };
             },
 

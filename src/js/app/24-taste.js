@@ -315,13 +315,13 @@
                 };
                 const fam = opts.fam, WH = opts.wheel || NOTE_WHEEL;   // (v17.0: the tea wheel too)
                 const items = fam == null
-                    ? WH.map((f, i) => ({ label: f.fam, color: f.color, count: (opts.counts || {})[i] || 0, act: `app.setWheel(${i}, null, event)` }))
+                    ? WH.map((f, i) => ({ label: f.fam, color: f.color, count: (opts.counts || {})[i] || 0, sel: opts.pick === i, act: opts.famAct ? opts.famAct(i) : `app.setWheel(${i}, null, event)` }))   // (v21.14: Simple's wheel stays on its families)
                     : WH[fam].groups.map(([g], i) => ({ label: g, color: WH[fam].color, count: (opts.groupCounts || {})[`${fam}:${i}`] || 0, sel: opts.group === i, act: `app.setWheel(${fam}, ${opts.group === i ? 'null' : i}, event)` }));
                 const n = items.length, start = -Math.PI / 2 - Math.PI / n;
                 const lit = !opts.interactive && items.some(it => it.count);
                 const parts = items.map((it, i) => {
                     const a0 = start + (i / n) * 2 * Math.PI, a1 = start + ((i + 1) / n) * 2 * Math.PI, mid = (a0 + a1) / 2, rm = (r0 + r1) / 2 + 8;
-                    const dim = (fam != null && opts.group != null && !it.sel) || (lit && !it.count);
+                    const dim = (fam != null && opts.group != null && !it.sel) || (lit && !it.count) || (fam == null && opts.pick != null && !it.sel);
                     const words = it.label.split(' ');
                     const lines = words.length > 1 && it.label.length > 9 ? [words.slice(0, Math.ceil(words.length / 2)).join(' '), words.slice(Math.ceil(words.length / 2)).join(' ')] : [it.label];
                     const tx = cx + rm * Math.cos(mid), ty = cy + rm * Math.sin(mid);
@@ -345,27 +345,31 @@
             renderNotePicker() {
                 const wheel = document.getElementById('note-wheel');
                 if (!wheel) return;
-                const counts = {}, groupCounts = {}, lk = this.logKind === 'tea' ? 'tea' : 'coffee', WH = this.wheelFor(lk);
-                // (v21.6: the Log's notes keep their family's color, as before v21.2; Maceo, Nov 4: "the old color was good for the
-                // tasting note cards in log". Everywhere else each note has its own color.)   // v17.0: a tea session picks from the tea wheel
-                this.selFlavors.forEach(n => { const at = this.noteLocate(n, lk); if (!at || at.wheel !== lk) return; counts[at.f] = (counts[at.f] || 0) + 1; if (at.g >= 0) groupCounts[`${at.f}:${at.g}`] = (groupCounts[`${at.f}:${at.g}`] || 0) + 1; });
-                wheel.innerHTML = this.wheelSvg({ fam: this.wheelFam, group: this.wheelGroup, interactive: true, counts, groupCounts, wheel: WH });
-                const tray = document.getElementById('note-tray');
-                if (tray) {
-                    if (this.wheelFam == null) tray.innerHTML = '<p class="note-help">Start broad, then go specific. “Tastes off” notes help the coach most.</p>';
-                    else {
-                        const groups = this.wheelGroup == null ? WH[this.wheelFam].groups : [WH[this.wheelFam].groups[this.wheelGroup]];
-                        tray.innerHTML = groups.map(([g, notes]) => `${this.wheelGroup == null ? `<div class="note-group">${this.esc(g)}</div>` : ''}<div class="note-chips">${notes.map(nm => `<button type="button" class="note-chip" aria-pressed="${this.selFlavors.includes(nm)}" onclick="app.pickNote('${app.escJs(nm)}', event)">${this.esc(nm)}</button>`).join('')}</div>`).join('');
+                const simple = !!(this.logSimple && this.renderSimpleNotes);   // v21.14: Simple's wheel (its families, then a few notes each)
+                if (simple) this.renderSimpleNotes();
+                else {
+                    const counts = {}, groupCounts = {}, lk = this.logKind === 'tea' ? 'tea' : 'coffee', WH = this.wheelFor(lk);
+                    // (v21.6: the Log's notes keep their family's color, as before v21.2; Maceo, Nov 4: "the old color was good for the
+                    // tasting note cards in log". Everywhere else each note has its own color.)   // v17.0: a tea session picks from the tea wheel
+                    this.selFlavors.forEach(n => { const at = this.noteLocate(n, lk); if (!at || at.wheel !== lk) return; counts[at.f] = (counts[at.f] || 0) + 1; if (at.g >= 0) groupCounts[`${at.f}:${at.g}`] = (groupCounts[`${at.f}:${at.g}`] || 0) + 1; });
+                    wheel.innerHTML = this.wheelSvg({ fam: this.wheelFam, group: this.wheelGroup, interactive: true, counts, groupCounts, wheel: WH });
+                    const tray = document.getElementById('note-tray');
+                    if (tray) {
+                        if (this.wheelFam == null) tray.innerHTML = '<p class="note-help">Start broad, then go specific. “Tastes off” notes help the coach most.</p>';
+                        else {
+                            const groups = this.wheelGroup == null ? WH[this.wheelFam].groups : [WH[this.wheelFam].groups[this.wheelGroup]];
+                            tray.innerHTML = groups.map(([g, notes]) => `${this.wheelGroup == null ? `<div class="note-group">${this.esc(g)}</div>` : ''}<div class="note-chips">${notes.map(nm => `<button type="button" class="note-chip" aria-pressed="${this.selFlavors.includes(nm)}" onclick="app.pickNote('${app.escJs(nm)}', event)">${this.esc(nm)}</button>`).join('')}</div>`).join('');
+                        }
                     }
-                }
-                const picked = document.getElementById('note-picked');
-                if (picked) {
-                    picked.innerHTML = this.selFlavors.length ? `<div class="note-group">Your notes</div><div class="note-picked">${this.selFlavors.map(nm => {
-                        const lv = this.noteIntensity[nm] || 2;
-                        const at = this.noteLocate(nm, lk);
-                        const color = at ? at.color : 'var(--text-muted)';
-                        return `<span class="pick fam-pick" style="--fc:${color};${this.famVars(/^#/.test(color) ? color : '#7D8984')}"><i class="pick-dot"></i>${this.esc(nm)}<button type="button" class="dots" onclick="app.cycleNote('${app.escJs(nm)}', event)" aria-label="${this.esc(nm)} strength ${lv} of 3">${[1, 2, 3].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</button><button type="button" class="x" onclick="app.pickNote('${app.escJs(nm)}', event)" aria-label="Remove ${this.esc(nm)}">×</button></span>`;
-                    }).join('')}</div>` : '';
+                    const picked = document.getElementById('note-picked');
+                    if (picked) {
+                        picked.innerHTML = this.selFlavors.length ? `<div class="note-group">Your notes</div><div class="note-picked">${this.selFlavors.map(nm => {
+                            const lv = this.noteIntensity[nm] || 2;
+                            const at = this.noteLocate(nm, lk);
+                            const color = at ? at.color : 'var(--text-muted)';
+                            return `<span class="pick fam-pick" style="--fc:${color};${this.famVars(/^#/.test(color) ? color : '#7D8984')}"><i class="pick-dot"></i>${this.esc(nm)}<button type="button" class="dots" onclick="app.cycleNote('${app.escJs(nm)}', event)" aria-label="${this.esc(nm)} strength ${lv} of 3">${[1, 2, 3].map(i => `<i class="${i <= lv ? 'on' : ''}"></i>`).join('')}</button><button type="button" class="x" onclick="app.pickNote('${app.escJs(nm)}', event)" aria-label="Remove ${this.esc(nm)}">×</button></span>`;
+                        }).join('')}</div>` : '';
+                    }
                 }
                 const hints = document.getElementById('note-hints');
                 if (hints) {

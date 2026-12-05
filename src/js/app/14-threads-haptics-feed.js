@@ -491,7 +491,7 @@
             // brewer, temperature, heat, inverted: the extras the old recipe line carried
             sessionExtras(b) {
                 const out = [];
-                if (b.sub && b.method !== 'Espresso') out.push(String(b.sub));   // v21.6 (an espresso's kind is on its method pill)
+                if (b.sub && b.method !== 'Espresso' && b.method !== 'Café') out.push(String(b.sub));   // v21.6 (an espresso's kind is on its method pill)
                 if (b.brewer) out.push(String(b.brewer));
                 if (b.temp && !(this.isTeaBrew && this.isTeaBrew(b))) out.push(`${this.fmtNum(b.temp)}°C`);   // (a tea's temperature is in its strip)
                 if (b.heat) out.push(`${b.heat} heat`);

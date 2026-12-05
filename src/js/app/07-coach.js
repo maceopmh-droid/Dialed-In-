@@ -80,7 +80,7 @@
             coachPast(c) {
                 const t = this.localTime(c.date);
                 return Array.from(this.brews.values()).filter(b => String(b.id) !== c.id && this.getBrewOwner(b) === c.owner && (b.method || '') === c.method && (b.sub || '') === (c.sub || '')   // (v21.6: a turbo shot against turbo shots)
-                    && this.groupKeyOfBrew(b) === c.beanKey && (!Number.isFinite(t) || !(this.localTime(b.date) > t)) && !(this.learnPotatoBrew && this.learnPotatoBrew(b)))   // (v19.0: a potato-defect cup isn't a best shot)
+                    && this.groupKeyOfBrew(b) === c.beanKey && !b.simple && (!Number.isFinite(t) || !(this.localTime(b.date) > t)) && !(this.learnPotatoBrew && this.learnPotatoBrew(b)))   // (v19.0: a potato-defect cup isn't a best shot)
                     .sort((a, b) => this.localTime(a.date) - this.localTime(b.date));
             },
 

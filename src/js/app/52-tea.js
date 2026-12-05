@@ -45,7 +45,8 @@
             // v21.13: the Log's method menu is half the width: a phin is just "Phin" there (its pill and page say Vietnamese Phin)
             methodMenuLabel(m) { return m === 'Phin' ? 'Phin' : this.methodLabel(m); },
             // v21.6: an espresso's kind names it ("Turbo", "Soup"); other methods keep their name (their kind is in the extras line)
-            methodShort(m, sub) { return m === 'Espresso' && sub && (METHOD_KINDS.Espresso || []).includes(sub) ? (/^(Turbo|Soup|Salami)$/.test(sub) ? `${sub} shot` : sub) : (this.methodLabel(m) || 'Espresso'); },
+            methodShort(m, sub) { if (m === 'Café' && sub && (METHOD_KINDS['Café'] || []).includes(sub)) return sub;   // (v21.14: a café cup's pill says the drink)
+                return m === 'Espresso' && sub && (METHOD_KINDS.Espresso || []).includes(sub) ? (/^(Turbo|Soup|Salami)$/.test(sub) ? `${sub} shot` : sub) : (this.methodLabel(m) || 'Espresso'); },
             tasteMetaFor(kind) { return kind === 'tea' ? TEA_TASTE_META : TASTE_META; },
             tasteLabel(k, kind) { const m = this.tasteMetaFor(kind).find(x => x[0] === k); return m ? m[1] : k; },
             wheelFor(kind) { return kind === 'tea' ? TEA_WHEEL : NOTE_WHEEL; },
