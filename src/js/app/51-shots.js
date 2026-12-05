@@ -189,7 +189,7 @@
                 this.openFeedTarget(d.beanId, '', false);   // its coffee's page underneath, where the session lands
                 this.activeId = String(d.beanId);
                 const s = d.shot || {}, r = s.rating && typeof s.rating === 'object' ? s.rating : null, taste = (r && r.taste) || {};
-                const prefill = { method: 'Espresso', grind: d.grind || '', dose: s.dose_g ?? '', yield: s.yield_g ?? '', time: s.time_s ?? '', notes: '', flavors: [] };
+                const prefill = { method: 'Espresso', grind: d.grind || '', dose: s.dose_g ?? '', yield: s.yield_g ?? '', time: s.time_s ?? '', notes: '', flavors: [], simple: false };   // (v21.14: a machine's shot is Detailed)
                 const moved = k => taste[k] !== null && taste[k] !== undefined && taste[k] !== '' && Number.isFinite(Number(taste[k]));   // (a slider left alone comes as null)
                 TASTE_KEYS.forEach(k => { if (moved(k)) prefill[k] = Number(taste[k]); });
                 if (TASTE_KEYS.some(moved)) prefill.tasted = TASTE_KEYS.filter(moved);

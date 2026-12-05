@@ -40,7 +40,10 @@
             // or screwed down onto them. Strong: about 1:4 to 1:6 (20 g to 100 g). The drip time is the dial: first drops by about
             // 2 min, done at about 4 to 6 min; faster means grind finer, slower means coarser (or the press is too tight). Served
             // hot or over ice, black or with sweetened condensed milk (ca phe sua da: about 2 tbsp in the glass, then ice).
-            'Phin': { dose: 'Dose (g)', yld: 'Water (g)', time: 'Drip time (s)', ratio: 5, extras: ['sub', 'temp', 'press', 'condensed'], recipes: true, drip: [240, 360] }
+            'Phin': { dose: 'Dose (g)', yld: 'Water (g)', time: 'Drip time (s)', ratio: 5, extras: ['sub', 'temp', 'press', 'condensed'], recipes: true, drip: [240, 360] },
+            // v21.14 (simple mode, Dec 5: "or buying a coffee"): a cup someone else made. Nothing to weigh, grind or time: the
+            // Log asks only how it tasted (noNumbers hides the recipe boxes and the timer)
+            'Café': { dose: 'Dose (g)', yld: 'Drink (g)', time: 'Time (s)', ratio: 2, extras: [], recipes: false, noGrind: true, noTime: true, noRoastDate: true, noNumbers: true }
         };
         // v21.6: the kinds of each method (Maceo, Nov 4: "different types of espressos like turbo shots soup shots salami maybe as a
         // sub catagory of espresso ... and add subcategories for other brew methods if it's applicable"). Optional; nothing picked

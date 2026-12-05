@@ -74,7 +74,15 @@
                     form.time.required = !noTime;
                     if (noTime) form.time.value = '';
                 }
-                const modal = document.getElementById('brew-modal'); if (modal) modal.classList.toggle('no-time', noTime);
+                // v21.14: no numbers at all (Café): no recipe boxes, nothing to pin as a favorite recipe
+                const noNums = !tea && !!p.noNumbers, rf = document.getElementById('recipe-fields');
+                if (rf) rf.hidden = noNums;
+                if (form.dose) { form.dose.required = noNums ? false : !tea; if (noNums) form.dose.value = ''; }
+                if (form.yield) { form.yield.required = !noNums; if (noNums) form.yield.value = ''; }
+                const fav = document.getElementById('isMasterInput'), favRow = fav && fav.closest('.toggle-row');
+                if (favRow) favRow.hidden = noNums;
+                if (noNums && fav) fav.checked = false;
+                const modal = document.getElementById('brew-modal'); if (modal) { modal.classList.toggle('no-time', noTime); modal.classList.toggle('no-numbers', noNums); }
                 const roast = modal && modal.querySelector('.roast-row'); if (roast) roast.hidden = tea || !!p.noRoastDate;   // (no roast date on a tea or a jar of instant)
             },
 

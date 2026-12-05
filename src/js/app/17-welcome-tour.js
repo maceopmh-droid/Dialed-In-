@@ -63,7 +63,7 @@
 
             wlTop(n, back) {
                 return `<div class="wl-top"><button type="button" class="wl-back" data-go="${back}" onclick="app.wlGo(this.getAttribute('data-go'))"><svg class="icon"><use href="#i-arrow-left"/></svg>Back</button>
-                    <div class="wl-prog" aria-label="Step ${n} of 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><span class="wl-count">${n} of 3</span></div>`;
+                    <div class="wl-prog" aria-label="Step ${n} of 4">${[1, 2, 3, 4].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><span class="wl-count">${n} of 4</span></div>`;   // (v21.14: 4 steps, with Simple or Detailed)
             },
 
             renderWelcome() {
@@ -106,20 +106,22 @@
                         ${this.wlTop(1, 'intro')}
                         <h2 class="wl-h2">What should we call you?</h2>
                         <p class="wl-sub">This is how your friends will see you in the feed.</p>
-                        <input class="wl-input" id="wl-name" maxlength="24" placeholder="Your first name" value="${esc(s.name)}" autocomplete="given-name" autocapitalize="words" spellcheck="false" oninput="app.wlName(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();app.wlGo('gear')}">
+                        <input class="wl-input" id="wl-name" maxlength="24" placeholder="Your first name" value="${esc(s.name)}" autocomplete="given-name" autocapitalize="words" spellcheck="false" oninput="app.wlName(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();app.wlGo('logmode')}">
                         <div class="wl-taken" id="wl-taken" hidden></div>
                         <div class="wl-label">Your color</div>
                         <div class="wl-swatches">${pal.map(c => `<button type="button" class="wl-sw" style="--c:${c}" aria-label="Color ${c}" aria-pressed="${c === color}" data-c="${c}" onclick="app.wlColor(this.getAttribute('data-c'))"></button>`).join('')}<label class="wl-sw wl-any${custom ? ' on' : ''}" style="--c:${esc(color)}" title="Any color"><input type="color" id="wl-any" aria-label="Pick any color" value="${esc(color)}" oninput="app.wlColor(this.value)" onchange="app.wlColor(this.value)"></label></div>
                         <div class="wl-label">How you'll show up</div>
                         <div class="wl-preview" id="wl-preview"></div>
-                        <div class="wl-actions"><button type="button" class="btn-primary wl-main" id="wl-next" onclick="app.wlGo('gear')">Continue</button></div>
+                        <div class="wl-actions"><button type="button" class="btn-primary wl-main" id="wl-next" onclick="app.wlGo('logmode')">Continue</button></div>
                         ${this.acctOn() && this.legalLinksHtml ? `<p class="wl-terms">By continuing you agree to the ${this.legalLinksHtml()}.</p>` : ''}
                     </div>`;
+                } else if (s.step === 'logmode') {   // v21.14: Simple or Detailed
+                    html = this.wlLogModeHtml(s);
                 } else if (s.step === 'gear') {
                     const kinds = this.wlGearKinds(), open = kinds.find(k => k.key === s.gearOpen);
                     const sugg = open ? this.wlGearSuggestions(open) : [];
                     html = `<div class="wl-step">
-                        ${this.wlTop(2, 'name')}
+                        ${this.wlTop(3, 'logmode')}
                         <h2 class="wl-h2">What do you brew with?</h2>
                         <p class="wl-sub">Add your machine, grinder, teapot and anything else. Logging gets faster, and friends see it on your profile.</p>
                         <div class="wl-tiles">${kinds.map(k => { const n = s.gear.filter(g => g.kind === k.key).length; return `<button type="button" class="wl-tile${n ? ' has' : ''}${s.gearOpen === k.key ? ' open' : ''}" data-k="${k.key}" onclick="app.wlGearOpen(this.getAttribute('data-k'))"><svg class="icon"><use href="#${k.icon}"/></svg><span>${esc(k.label)}</span>${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}</div>
@@ -144,7 +146,7 @@
                     const roasters = (() => { try { return this.roasterData(kind).roasters.map(r => r.name); } catch (e) { return []; } })();
                     const sw = (k, label, icon) => `<button type="button" role="radio" aria-checked="${kind === k}" data-kind="${k}" onclick="app.wlKind(this.getAttribute('data-kind'))"><svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>${label}</button>`;
                     html = `<div class="wl-step">
-                        ${this.wlTop(3, 'gear')}
+                        ${this.wlTop(4, 'gear')}
                         <div class="seg-control kind-switch wl-kind" role="radiogroup" aria-label="Coffee or tea">${sw('coffee', 'Coffee', '#i-bean')}${sw('tea', 'Tea', '#i-teabag')}</div>
                         <h2 class="wl-h2">${tea ? 'What\'s in your teapot?' : 'What\'s in your hopper?'}</h2>
                         <p class="wl-sub">${tea ? 'Pick a tea people are drinking, or add the one you\'ve got.' : 'Pick a coffee people are brewing, or add the bag you\'ve got.'}</p>
@@ -197,7 +199,7 @@
 
             wlGo(step) {
                 const s = this.wl; if (!s) return;
-                if (step === 'gear' && s.step === 'name') {
+                if ((step === 'logmode' || step === 'gear') && s.step === 'name') {
                     const n = String(s.name || '').trim().replace(/\s+/g, ' ');
                     if (!this.validPersonName(n)) { this.wlShake('wl-name'); return; }
                     if (this.wlTaken(n) && !this.acctOn()) { this.wlName(n); this.wlShake('wl-name'); return; }
@@ -346,6 +348,7 @@
                     this.user = name; safeSet('dialed_user', name);
                     this.registerPerson(name, { joinedAt: now, color });
                 }
+                if (s.logMode && this.rememberLogMode) this.rememberLogMode(s.logMode, name);   // v21.14: Simple or Detailed, as picked
                 // your gear
                 this.equipment = s.gear.map((g, i) => ({ id: `${Date.now() + i}`, name: g.name, type: g.type }));
                 this.lastEquipment = {};

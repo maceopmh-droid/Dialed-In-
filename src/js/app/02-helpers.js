@@ -240,6 +240,7 @@
                     'OXO Rapid Brewer': '#i-method-rapid',   // v21.6
                     'Instant': '#i-method-instant',   // v21.10
                     'Phin': '#i-method-phin',   // v21.13
+                    'Café': '#i-method-cafe',   // v21.14
                     'Western': '#i-method-western', 'Gongfu': '#i-method-gongfu', 'Matcha': '#i-method-matcha', 'Cold Steep': '#i-method-cold-steep'   // v17.0
                 };
                 return map[method] || '#i-method-espresso';

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- Dialed In v21.13 -->
+<!-- Dialed In v21.14 -->
 <html lang="en">
 <head>
     <link rel="apple-touch-icon" href="icon.png">
-    <meta name="dialed-in-version" content="21.13">
+    <meta name="dialed-in-version" content="21.14">
     <meta charset="UTF-8">
     <meta name="theme-color" content="#F3EEE4">
     <script id="theme-boot">
@@ -5923,6 +5923,64 @@ body.roasters-mode .filter-row, body.roasters-mode .sort-dropdown, body.roasters
         html[data-look="new"] .lx-shelfrow > .lx-card { flex: 0 0 82%; width: auto; scroll-snap-align: start; display: flex; flex-direction: column; }
         html[data-look="new"] .lx-shelfrow.lx-one > .lx-card { flex-basis: 100%; }
         html[data-look="new"] .lx-shelfrow .lx-dec { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        /* ===================== v21.14: Simple mode for the Log (68-simple.js) ===================== */
+        /* the title and the Simple | Detailed switch share the top line */
+        #brew-modal .log-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 1.2rem; }
+        #brew-modal .log-head #brew-modal-title { margin: 0; flex: 1 1 auto; min-width: 0; }
+        html[data-look="new"] #brew-modal .seg-control.log-mode { flex: 0 0 auto; display: inline-grid; grid-template-columns: auto auto; gap: 2px; margin: 0; padding: 3px !important; border-radius: 19px !important; background: var(--pill, var(--nl-surface2)) !important; }
+        html[data-look="new"] #brew-modal .seg-control.log-mode button { height: 32px; min-height: 32px; padding: 0 13px; font-size: 13.5px !important; color: var(--l, var(--nl-muted)) !important; }
+        html[data-look="new"] #brew-modal .seg-control.log-mode button[aria-checked="true"] { background: var(--box, var(--nl-surface)) !important; color: var(--t, var(--nl-ink)) !important; }
+
+        /* Simple hides the rest (hidden, not cleared) */
+        #brew-modal:not(.is-simple) .simple-only { display: none !important; }
+        #brew-modal.is-simple :is(.timer-hero, .brew-grid-2, .roast-row, #next-shot-hint, #equipment-container, #recipe-card, #recipe-fields, #method-extras, .bf-taste, #rating-label, .rating-slider-group, .toggle-row, #log-draft-btn, .photo-upload-card .custom-flavor-note, .photo-preview.empty, .share-help, .shot-log-head) { display: none !important; }
+        #brew-modal.no-numbers #equipment-container { display: none !important; }   /* (a café's cup wasn't made on your gear) */
+        #brew-modal .sm-block { margin-bottom: 1.4rem; }
+        #brew-modal.is-simple .photo-upload-card { margin-bottom: 1.4rem; }
+        #brew-modal .sm-block > label { margin-top: 0; }
+
+        /* what you had: the methods as tiles */
+        #brew-modal .sm-methods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+        #brew-modal .sm-method { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px; min-width: 0; margin: 0; padding: 9px 3px 8px; border-radius: 16px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 11.5px; font-weight: 600; line-height: 1.15; text-align: center; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #brew-modal .sm-method .icon { width: 23px; height: 23px; flex: none; }
+        #brew-modal .sm-method span { display: block; max-width: 100%; }
+        #brew-modal .sm-method.tight span { font-size: 10.5px; letter-spacing: -0.2px; }   /* (one long word: AeroPress) */
+        #brew-modal .sm-method[aria-checked="true"] { background: var(--send, var(--nl-matcha)); color: var(--sendfg, #fff); border-color: transparent; }
+        #brew-modal .sm-methods.sm-ask { animation: sm-ask 0.5s ease 2; border-radius: 18px; }
+        @keyframes sm-ask { 50% { box-shadow: 0 0 0 3px var(--k, var(--nl-matcha)); } }
+
+        /* stars: tap one (the same one again takes it off) */
+        #brew-modal .sm-stars { display: flex; gap: 4px; margin-top: 4px; }
+        #brew-modal .sm-star { width: 50px; height: 50px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #brew-modal .sm-star .icon { width: 40px; height: 40px; fill: none; stroke: var(--l, var(--nl-muted)); stroke-width: 1.3; opacity: 0.7; transition: transform 0.15s ease; }
+        #brew-modal .sm-star.on .icon, #brew-modal .sm-star.half .icon { fill: var(--nl-gold); stroke: var(--nl-gold); opacity: 1; }
+        #brew-modal .sm-star.half .icon { opacity: 0.5; }
+        #brew-modal .sm-star:active .icon { transform: scale(0.88); }
+
+        /* a few words to tap */
+        #brew-modal .sm-words { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+        #brew-modal .sm-word { height: 36px; min-height: 0; margin: 0; padding: 0 15px; border-radius: 18px; border: 1px solid var(--hl, var(--nl-line)); background: var(--pill, var(--nl-surface2)); color: var(--t, var(--nl-ink)); font: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        #brew-modal .sm-word[aria-pressed="true"] { background: var(--send, var(--nl-matcha)); color: var(--sendfg, #fff); border-color: transparent; }
+
+        /* the one-time bubble under the switch */
+        #brew-modal .simple-hint { position: absolute; right: 0; top: calc(100% + 10px); z-index: 6; width: min(290px, calc(100vw - 64px)); padding: 15px 16px 13px; border-radius: 20px; background: var(--box, var(--nl-surface)); color: var(--t, var(--nl-ink)); border: 1px solid var(--hl, var(--nl-line)); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18); text-align: left; }
+        #brew-modal .simple-hint[hidden] { display: none; }
+        #brew-modal .simple-hint::before { content: ''; position: absolute; top: -7px; right: 92px; width: 12px; height: 12px; background: inherit; border-left: 1px solid var(--hl, var(--nl-line)); border-top: 1px solid var(--hl, var(--nl-line)); transform: rotate(45deg); }
+        #brew-modal .simple-hint b { display: block; font-size: 16px; font-weight: 700; }
+        #brew-modal .simple-hint p { margin: 4px 0 12px; font-size: 14px; line-height: 1.4; color: var(--l, var(--nl-muted)); }
+        #brew-modal .simple-hint .sh-actions { display: flex; align-items: center; gap: 10px; }
+        html[data-look="new"] #brew-modal .simple-hint .sh-try { width: auto; min-height: 38px; height: 38px; margin: 0; padding: 0 18px; font-size: 14.5px; }
+        #brew-modal .simple-hint .sh-later { min-height: 38px; margin: 0; padding: 0 8px; border: 0; background: none; color: var(--l, var(--nl-muted)); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; }
+
+        /* sign-up: Simple or Detailed */
+        .wl-modes { display: grid; gap: 12px; margin: 6px 0 4px; }
+        .wl-mode { display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 16px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+        .wl-mode.on { border-color: var(--matcha); box-shadow: 0 0 0 3px rgba(var(--matcha-rgb), 0.16); }
+        .wl-mode-ic { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgba(var(--matcha-rgb), 0.12); color: var(--matcha); }
+        .wl-mode-ic .icon { width: 23px; height: 23px; }
+        .wl-mode-t { flex: 1; min-width: 0; }
+        .wl-mode-t b { display: block; font-size: 1.05rem; font-weight: 700; }
+        .wl-mode-t small { display: block; margin-top: 3px; font-size: 0.9rem; line-height: 1.4; color: var(--text-muted); }
     </style>
 </head>
 <body>
@@ -6161,6 +6219,7 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
         <symbol id="i-method-aeropress" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="5" rx="1.2"/><path d="M6.5 8h11M9 8v9.5h6V8"/><path d="M6.5 17.5h11M12 17.5v3.5"/></symbol>
         <symbol id="i-method-rapid" viewBox="0 0 24 24"><path d="M8.5 3.2h7M12 3.2v3"/><rect x="7.8" y="6.2" width="8.4" height="8.6" rx="1.6"/><path d="M6.6 14.8h10.8"/><path d="M8.2 15.4 9.3 20.8h5.4l1.1-5.4"/></symbol>
         <symbol id="i-method-phin" viewBox="0 0 24 24"><path d="M7.4 3.6h9.2"/><path d="M8 6.2h8l-.7 6.6H8.7Z"/><path d="M4.6 12.8h14.8"/><path d="M11 15v1.2M13 15v1.2"/><path d="M7.4 17.4h9.2l-.9 3.2H8.3Z"/></symbol>
+        <symbol id="i-method-cafe" viewBox="0 0 24 24"><path d="M6 6.6h12"/><path d="M7.4 6.6 8 4.2h8l.6 2.4"/><path d="m7 6.6 1.4 13a1.6 1.6 0 0 0 1.6 1.4h4a1.6 1.6 0 0 0 1.6-1.4L17 6.6"/><path d="M7.7 11h8.6M8.1 15.4h7.8"/></symbol>
         <symbol id="i-method-instant" viewBox="0 0 24 24"><rect x="7.4" y="3.4" width="9.2" height="3.1" rx="1"/><path d="M8 6.5h8l.9 2.4V19a2 2 0 0 1-2 2H9.1a2 2 0 0 1-2-2V8.9Z"/><path d="M7.1 11.4h9.8M7.1 16.2h9.8"/></symbol>
         <symbol id="i-method-cold-brew" viewBox="0 0 24 24"><path d="M6 4h12l-1.4 15.1a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9Z"/><rect x="8.6" y="9" width="3" height="3" rx=".7"/><rect x="12.4" y="12.4" width="3" height="3" rx=".7"/><path d="M15.4 2.2l-1.4 5"/></symbol>
 
@@ -6573,7 +6632,7 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
                 </div>
             </div>
 
-            <div class="app-version">Dialed In · v21.13</div>
+            <div class="app-version">Dialed In · v21.14</div>
         </div>
     </div>
 
@@ -6669,7 +6728,15 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
     <!-- Brew Modal -->
     <div id="brew-modal" class="modal" onclick="if(event.target===this) app.closeBrewModal()">
         <div class="modal-card">
-            <h2 id="brew-modal-title">Log a session</h2>
+            <!-- v21.14: Simple or Detailed, at the top of every Log (68-simple.js) -->
+            <div class="log-head">
+                <h2 id="brew-modal-title">Log a session</h2>
+                <div class="seg-control log-mode" id="log-mode" role="radiogroup" aria-label="Simple or detailed">
+                    <button type="button" role="radio" aria-checked="false" data-mode="simple" onclick="app.setLogMode('simple')">Simple</button>
+                    <button type="button" role="radio" aria-checked="true" data-mode="detailed" onclick="app.setLogMode('detailed')">Detailed</button>
+                </div>
+                <div id="simple-hint" class="simple-hint" role="note" hidden></div>
+            </div>
             
             <!-- Timer -->
             <div class="timer-hero">
@@ -6683,6 +6750,9 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
             <form onsubmit="app.handleBrewSubmit(event)" oninput="app.onBrewFormInput(event)" onkeydown="app.brewFormKey(event)">
                 <input type="hidden" name="id" id="brew-edit-id">
                 <div class="bf-col bf-main">
+
+                <!-- v21.14: Simple asks what you had, as tiles (the same methods as the menu below) -->
+                <div class="simple-only sm-block"><label>What did you have?</label><div class="sm-methods" id="simple-methods" role="radiogroup" aria-label="What did you have?"></div></div>
 
                 <div class="brew-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:1.2rem;">
                     <div>
@@ -6790,11 +6860,14 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
 
                 </div>
                 <div class="bf-col bf-end">
-                <label>Observations</label>
+                <!-- v21.14: Simple's stars and a few words to tap -->
+                <div class="simple-only sm-block"><label>Your rating</label><div class="sm-stars" id="simple-stars"></div></div>
+                <div class="simple-only sm-block"><label>In a few words</label><div class="sm-words" id="simple-words"></div></div>
+                <label id="notes-label">Observations</label>
                 <textarea name="notes" rows="2" oninput="app.renderTasteTip()"></textarea>
 
                 <!-- Rating Slider -->
-                <label>Session Rating (Optional)</label>
+                <label id="rating-label">Session Rating (Optional)</label>
                 <div class="rating-slider-group">
                     <div class="rating-display unrated" id="rating-display">Skip Rating</div>
                     <div class="rt-track"><input type="range" name="rating" id="rating-slider" min="0" max="5" value="0" step="0.5" aria-label="Session rating" oninput="app.updateRatingDisplay(this.value)"></div>
@@ -6965,7 +7038,10 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
             // or screwed down onto them. Strong: about 1:4 to 1:6 (20 g to 100 g). The drip time is the dial: first drops by about
             // 2 min, done at about 4 to 6 min; faster means grind finer, slower means coarser (or the press is too tight). Served
             // hot or over ice, black or with sweetened condensed milk (ca phe sua da: about 2 tbsp in the glass, then ice).
-            'Phin': { dose: 'Dose (g)', yld: 'Water (g)', time: 'Drip time (s)', ratio: 5, extras: ['sub', 'temp', 'press', 'condensed'], recipes: true, drip: [240, 360] }
+            'Phin': { dose: 'Dose (g)', yld: 'Water (g)', time: 'Drip time (s)', ratio: 5, extras: ['sub', 'temp', 'press', 'condensed'], recipes: true, drip: [240, 360] },
+            // v21.14 (simple mode, Dec 5: "or buying a coffee"): a cup someone else made. Nothing to weigh, grind or time: the
+            // Log asks only how it tasted (noNumbers hides the recipe boxes and the timer)
+            'Café': { dose: 'Dose (g)', yld: 'Drink (g)', time: 'Time (s)', ratio: 2, extras: [], recipes: false, noGrind: true, noTime: true, noRoastDate: true, noNumbers: true }
         };
         // v21.6: the kinds of each method (Maceo, Nov 4: "different types of espressos like turbo shots soup shots salami maybe as a
         // sub catagory of espresso ... and add subcategories for other brew methods if it's applicable"). Optional; nothing picked
@@ -8381,7 +8457,7 @@ const SUPABASE = { url: 'https://glombusdjwlrgjihnylk.supabase.co', anonKey: 'sb
             { key: 'latte', label: 'Latte', short: 'Latte', ratio: 30, milk: true, usual: '2 g in 60 ml, then 150 ml milk' },
             { key: 'iced', label: 'Iced latte', short: 'Iced latte', ratio: 30, milk: true, usual: '2 g in 60 ml, then 150 ml cold milk over ice' }
         ];
-        const COFFEE_METHODS = ['Espresso', 'Pour Over', 'French Press', 'Moka Pot', 'Aeropress', 'Cold Brew', 'OXO Rapid Brewer', 'Phin', 'Instant'];   // (v21.13: Phin)
+        const COFFEE_METHODS = ['Espresso', 'Pour Over', 'French Press', 'Moka Pot', 'Aeropress', 'Cold Brew', 'OXO Rapid Brewer', 'Phin', 'Instant', 'Café'];   // (v21.13: Phin; v21.14: Café)
         // the six sliders keep their places (and storage keys); tea reads them in tea words. Acidity's place is astringency.
         const TEA_TASTE_META = [
             ['acidity', 'Astringency', ['Soft', 'Some grip', 'Drying']],
@@ -10048,6 +10124,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     'OXO Rapid Brewer': '#i-method-rapid',   // v21.6
                     'Instant': '#i-method-instant',   // v21.10
                     'Phin': '#i-method-phin',   // v21.13
+                    'Café': '#i-method-cafe',   // v21.14
                     'Western': '#i-method-western', 'Gongfu': '#i-method-gongfu', 'Matcha': '#i-method-matcha', 'Cold Steep': '#i-method-cold-steep'   // v17.0
                 };
                 return map[method] || '#i-method-espresso';
@@ -12101,7 +12178,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
             coachPast(c) {
                 const t = this.localTime(c.date);
                 return Array.from(this.brews.values()).filter(b => String(b.id) !== c.id && this.getBrewOwner(b) === c.owner && (b.method || '') === c.method && (b.sub || '') === (c.sub || '')   // (v21.6: a turbo shot against turbo shots)
-                    && this.groupKeyOfBrew(b) === c.beanKey && (!Number.isFinite(t) || !(this.localTime(b.date) > t)) && !(this.learnPotatoBrew && this.learnPotatoBrew(b)))   // (v19.0: a potato-defect cup isn't a best shot)
+                    && this.groupKeyOfBrew(b) === c.beanKey && !b.simple && (!Number.isFinite(t) || !(this.localTime(b.date) > t)) && !(this.learnPotatoBrew && this.learnPotatoBrew(b)))   // (v19.0: a potato-defect cup isn't a best shot)
                     .sort((a, b) => this.localTime(a.date) - this.localTime(b.date));
             },
 
@@ -14394,7 +14471,15 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     form.time.required = !noTime;
                     if (noTime) form.time.value = '';
                 }
-                const modal = document.getElementById('brew-modal'); if (modal) modal.classList.toggle('no-time', noTime);
+                // v21.14: no numbers at all (Café): no recipe boxes, nothing to pin as a favorite recipe
+                const noNums = !tea && !!p.noNumbers, rf = document.getElementById('recipe-fields');
+                if (rf) rf.hidden = noNums;
+                if (form.dose) { form.dose.required = noNums ? false : !tea; if (noNums) form.dose.value = ''; }
+                if (form.yield) { form.yield.required = !noNums; if (noNums) form.yield.value = ''; }
+                const fav = document.getElementById('isMasterInput'), favRow = fav && fav.closest('.toggle-row');
+                if (favRow) favRow.hidden = noNums;
+                if (noNums && fav) fav.checked = false;
+                const modal = document.getElementById('brew-modal'); if (modal) { modal.classList.toggle('no-time', noTime); modal.classList.toggle('no-numbers', noNums); }
                 const roast = modal && modal.querySelector('.roast-row'); if (roast) roast.hidden = tea || !!p.noRoastDate;   // (no roast date on a tea or a jar of instant)
             },
 
@@ -16488,7 +16573,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
 
             wlTop(n, back) {
                 return `<div class="wl-top"><button type="button" class="wl-back" data-go="${back}" onclick="app.wlGo(this.getAttribute('data-go'))"><svg class="icon"><use href="#i-arrow-left"/></svg>Back</button>
-                    <div class="wl-prog" aria-label="Step ${n} of 3">${[1, 2, 3].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><span class="wl-count">${n} of 3</span></div>`;
+                    <div class="wl-prog" aria-label="Step ${n} of 4">${[1, 2, 3, 4].map(i => `<i class="${i <= n ? 'on' : ''}"></i>`).join('')}</div><span class="wl-count">${n} of 4</span></div>`;   // (v21.14: 4 steps, with Simple or Detailed)
             },
 
             renderWelcome() {
@@ -16531,20 +16616,22 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                         ${this.wlTop(1, 'intro')}
                         <h2 class="wl-h2">What should we call you?</h2>
                         <p class="wl-sub">This is how your friends will see you in the feed.</p>
-                        <input class="wl-input" id="wl-name" maxlength="24" placeholder="Your first name" value="${esc(s.name)}" autocomplete="given-name" autocapitalize="words" spellcheck="false" oninput="app.wlName(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();app.wlGo('gear')}">
+                        <input class="wl-input" id="wl-name" maxlength="24" placeholder="Your first name" value="${esc(s.name)}" autocomplete="given-name" autocapitalize="words" spellcheck="false" oninput="app.wlName(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();app.wlGo('logmode')}">
                         <div class="wl-taken" id="wl-taken" hidden></div>
                         <div class="wl-label">Your color</div>
                         <div class="wl-swatches">${pal.map(c => `<button type="button" class="wl-sw" style="--c:${c}" aria-label="Color ${c}" aria-pressed="${c === color}" data-c="${c}" onclick="app.wlColor(this.getAttribute('data-c'))"></button>`).join('')}<label class="wl-sw wl-any${custom ? ' on' : ''}" style="--c:${esc(color)}" title="Any color"><input type="color" id="wl-any" aria-label="Pick any color" value="${esc(color)}" oninput="app.wlColor(this.value)" onchange="app.wlColor(this.value)"></label></div>
                         <div class="wl-label">How you'll show up</div>
                         <div class="wl-preview" id="wl-preview"></div>
-                        <div class="wl-actions"><button type="button" class="btn-primary wl-main" id="wl-next" onclick="app.wlGo('gear')">Continue</button></div>
+                        <div class="wl-actions"><button type="button" class="btn-primary wl-main" id="wl-next" onclick="app.wlGo('logmode')">Continue</button></div>
                         ${this.acctOn() && this.legalLinksHtml ? `<p class="wl-terms">By continuing you agree to the ${this.legalLinksHtml()}.</p>` : ''}
                     </div>`;
+                } else if (s.step === 'logmode') {   // v21.14: Simple or Detailed
+                    html = this.wlLogModeHtml(s);
                 } else if (s.step === 'gear') {
                     const kinds = this.wlGearKinds(), open = kinds.find(k => k.key === s.gearOpen);
                     const sugg = open ? this.wlGearSuggestions(open) : [];
                     html = `<div class="wl-step">
-                        ${this.wlTop(2, 'name')}
+                        ${this.wlTop(3, 'logmode')}
                         <h2 class="wl-h2">What do you brew with?</h2>
                         <p class="wl-sub">Add your machine, grinder, teapot and anything else. Logging gets faster, and friends see it on your profile.</p>
                         <div class="wl-tiles">${kinds.map(k => { const n = s.gear.filter(g => g.kind === k.key).length; return `<button type="button" class="wl-tile${n ? ' has' : ''}${s.gearOpen === k.key ? ' open' : ''}" data-k="${k.key}" onclick="app.wlGearOpen(this.getAttribute('data-k'))"><svg class="icon"><use href="#${k.icon}"/></svg><span>${esc(k.label)}</span>${n ? `<b>${n}</b>` : ''}</button>`; }).join('')}</div>
@@ -16569,7 +16656,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     const roasters = (() => { try { return this.roasterData(kind).roasters.map(r => r.name); } catch (e) { return []; } })();
                     const sw = (k, label, icon) => `<button type="button" role="radio" aria-checked="${kind === k}" data-kind="${k}" onclick="app.wlKind(this.getAttribute('data-kind'))"><svg class="icon" aria-hidden="true"><use href="${icon}"/></svg>${label}</button>`;
                     html = `<div class="wl-step">
-                        ${this.wlTop(3, 'gear')}
+                        ${this.wlTop(4, 'gear')}
                         <div class="seg-control kind-switch wl-kind" role="radiogroup" aria-label="Coffee or tea">${sw('coffee', 'Coffee', '#i-bean')}${sw('tea', 'Tea', '#i-teabag')}</div>
                         <h2 class="wl-h2">${tea ? 'What\'s in your teapot?' : 'What\'s in your hopper?'}</h2>
                         <p class="wl-sub">${tea ? 'Pick a tea people are drinking, or add the one you\'ve got.' : 'Pick a coffee people are brewing, or add the bag you\'ve got.'}</p>
@@ -16622,7 +16709,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
 
             wlGo(step) {
                 const s = this.wl; if (!s) return;
-                if (step === 'gear' && s.step === 'name') {
+                if ((step === 'logmode' || step === 'gear') && s.step === 'name') {
                     const n = String(s.name || '').trim().replace(/\s+/g, ' ');
                     if (!this.validPersonName(n)) { this.wlShake('wl-name'); return; }
                     if (this.wlTaken(n) && !this.acctOn()) { this.wlName(n); this.wlShake('wl-name'); return; }
@@ -16771,6 +16858,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     this.user = name; safeSet('dialed_user', name);
                     this.registerPerson(name, { joinedAt: now, color });
                 }
+                if (s.logMode && this.rememberLogMode) this.rememberLogMode(s.logMode, name);   // v21.14: Simple or Detailed, as picked
                 // your gear
                 this.equipment = s.gear.map((g, i) => ({ id: `${Date.now() + i}`, name: g.name, type: g.type }));
                 this.lastEquipment = {};
@@ -20535,6 +20623,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
             handleBrewSubmit(event) {
                 event.preventDefault();
                 const form = event.target;
+                if (this.simpleReady && !this.simpleReady(form)) return;   // v21.14: Simple asks only what you had
                 const id = form.elements.id.value || `${Date.now()}`;
                 const existing = this.brews.get(id);
 
@@ -20605,19 +20694,21 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     flavors,
                     rating: this.normalizeRating(form.rating.value),
                     photo: this.normalizePhoto(this.draftPhoto),
-                    ...(this.acctOn() && this.share ? { audience: this.share.audience, noteAudience: this.share.noteAudience, photoAudience: this.share.photoAudience, helpWanted: Boolean(this.share.helpWanted) } : {}),   // v14.2: who sees it (new backend); v14.5: asking for help
+                    ...(this.acctOn() && this.share ? { audience: this.share.audience, noteAudience: this.share.noteAudience, photoAudience: this.share.photoAudience, helpWanted: Boolean(this.share.helpWanted) && !this.logSimple } : {}),   // (v21.14: Simple doesn't ask for dialing-in help)   // v14.2: who sees it (new backend); v14.5: asking for help
                     equipment: keepGear ? (Array.isArray(existing.equipment) ? existing.equipment : []) : selectedEquipment,
                     equipmentSnapshot,
                     likes: existing ? (existing.likes || []) : [],
                     comments: existing ? (existing.comments || []) : [],
-                    ...(seedMaster ? { masterGrind: String(seedMaster.grind || '') } : {})
+                    ...(seedMaster ? { masterGrind: String(seedMaster.grind || '') } : {}),
+                    ...(this.logSimple ? { simple: true } : {})   // v21.14: logged in Simple (no numbers to coach by)
                 }, existing);
                 if (existing) {   // fields this form doesn't show (and ones future versions add) stay as they were
-                    const managed = new Set([...Object.keys(payload), 'temp', 'brewer', 'inverted', 'heat', 'preheated', 'sub', 'press', 'condensed', 'recipeName', 'timeUnit', 'steeps', 'teabag', 'bags', 'rinse', 'style', 'milk', 'mix', 'actor', 'actorColor', 'eventAt', 'commentMeta']);   // (v17.0: a tea's steeps, teabags, rinse, matcha style and milk too)
+                    const managed = new Set([...Object.keys(payload), 'temp', 'brewer', 'inverted', 'heat', 'preheated', 'sub', 'press', 'condensed', 'recipeName', 'timeUnit', 'steeps', 'teabag', 'bags', 'rinse', 'style', 'milk', 'mix', 'simple', 'actor', 'actorColor', 'eventAt', 'commentMeta']);   // (v17.0: a tea's steeps, teabags, rinse, matcha style and milk too)
                     Object.keys(existing).forEach(k => { if (!managed.has(k) && existing[k] !== undefined) payload[k] = existing[k]; });
                 }
 
                 if (this.applyShotForm) this.applyShotForm(payload, id, existing);   // v16.9: a shot from the espresso machine
+                if (!existing && this.rememberLogMode) this.rememberLogMode(this.logSimple ? 'simple' : 'detailed');   // v21.14: the mode you log in sticks
                 this.push(payload);
                 this.resetTimer();
                 this.closeModals();
@@ -20637,7 +20728,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 const profile = this.getMasterProfile(brew);
                 form.elements.id.value = brew.id;
                 // v17.0: a tea's master recipe: the tea methods, and no grind
-                const tea = this.isTeaBrew(brew), methods = this.methodsFor(tea ? 'tea' : 'coffee');
+                const tea = this.isTeaBrew(brew), methods = this.methodsFor(tea ? 'tea' : 'coffee').filter(m => tea || !this.methodProfile(m).noNumbers);   // (v21.14: no Café)
                 form.method.innerHTML = methods.map(m => `<option value="${this.esc(m)}">${this.esc(this.methodMenuLabel ? this.methodMenuLabel(m) : this.methodLabel(m))}</option>`).join('');
                 form.method.value = methods.includes(profile.method) ? profile.method : methods.includes(brew.method) ? brew.method : methods[0];
                 form.grind.value = profile.grind ?? '';
@@ -20831,6 +20922,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 this._eqAtOpen = Array.from(document.querySelectorAll('#equipment-selector .equipment-checkbox:checked')).map(cb => cb.value).sort().join('|');
                 document.getElementById('brew-modal-title').innerText = 'Edit Session';
                 this.openModal('brew-modal');
+                if (this.applyLogMode) this.applyLogMode(brew);   // v21.14: in the mode it was logged in
             },
 
             deleteBean() {
@@ -20947,6 +21039,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 this.bindTasteSliders();
                 this.renderTasteSection();
                 this.renderNotePicker();
+                if (this.applyLogMode) this.applyLogMode(prefill);   // v21.14: Simple or Detailed
             },
 
             openModal(id) {
@@ -21736,7 +21829,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     s.name = p.name;
                     this.user = p.name;
                     this.setUserColor(p.name, s.color || this.wlFreeColor(), true);
-                    s.step = 'gear';
+                    s.step = 'logmode';   // (v21.14: then Simple or Detailed, then gear)
                     this.renderWelcome();
                 });
             },
@@ -22905,7 +22998,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
             // ---- Discover's filters: Help, New here, one method
             commFilterHtml() {
                 const st = this.commState(), f = st.filter || '';
-                const opts = [['', 'All'], ['help', 'Help'], ['new', 'New here'], ...['Espresso', 'Pour Over', 'French Press', 'AeroPress', 'Moka Pot', 'Cold Brew', 'OXO Rapid Brewer', 'Phin', 'Instant'].map(m => ['m:' + m, m])];
+                const opts = [['', 'All'], ['help', 'Help'], ['new', 'New here'], ...['Espresso', 'Pour Over', 'French Press', 'AeroPress', 'Moka Pot', 'Cold Brew', 'OXO Rapid Brewer', 'Phin', 'Instant', 'Café'].map(m => ['m:' + m, m])];
                 return `<div class="comm-filters" role="tablist" aria-label="Show">${opts.map(([k, l]) => `<button type="button" class="comm-chip${k === f ? ' on' : ''}" role="tab" aria-selected="${k === f}" data-f="${this.esc(k)}" onclick="app.setCommFilter(this.getAttribute('data-f'))">${this.esc(l)}</button>`).join('')}</div>`;
             },
 
@@ -26320,7 +26413,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 this.openFeedTarget(d.beanId, '', false);   // its coffee's page underneath, where the session lands
                 this.activeId = String(d.beanId);
                 const s = d.shot || {}, r = s.rating && typeof s.rating === 'object' ? s.rating : null, taste = (r && r.taste) || {};
-                const prefill = { method: 'Espresso', grind: d.grind || '', dose: s.dose_g ?? '', yield: s.yield_g ?? '', time: s.time_s ?? '', notes: '', flavors: [] };
+                const prefill = { method: 'Espresso', grind: d.grind || '', dose: s.dose_g ?? '', yield: s.yield_g ?? '', time: s.time_s ?? '', notes: '', flavors: [], simple: false };   // (v21.14: a machine's shot is Detailed)
                 const moved = k => taste[k] !== null && taste[k] !== undefined && taste[k] !== '' && Number.isFinite(Number(taste[k]));   // (a slider left alone comes as null)
                 TASTE_KEYS.forEach(k => { if (moved(k)) prefill[k] = Number(taste[k]); });
                 if (TASTE_KEYS.some(moved)) prefill.tasted = TASTE_KEYS.filter(moved);
@@ -27853,9 +27946,10 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 const words = this.getBrewNotes(brew);
                 const tasted = this.tastedKeys(brew);
                 const taste = shape || tasted.length ? `<div class="nl-box nls-taste">${shape ? this.nlSpinHtml(brew, fam, { cls: 'nls-tshape', labels: true, lines: true, drag: true }) : ''}${(d => d ? `<p class="nls-desc">${this.esc(d)}</p>` : '')(this.describeCup(this.shapeValues(brew), tasted, this.extractFlavors(brew), this.noteIntensities(brew), kind))}${tasted.map(k => { const val = this.tasteValue(brew, k); return `<div class="nl-srow"><span>${this.esc(this.tasteLabel(k, kind))}</span><span class="nl-bar"><i style="width:${Math.max(4, val * 10)}%;background:${FlavorShape.COLORS[k]}"></i></span><span class="nl-num">${this.esc(this.fmtNum(val, 1))}</span></div>`; }).join('')}</div>` : '';
-                const prev = shared ? null : this.previousBrewFor(brew);
+                const plain = this.isPlainBrew && this.isPlainBrew(brew);   // v21.14: logged in Simple, or a café cup
+                const prev = shared || plain ? null : this.previousBrewFor(brew);
                 const vs = prev ? `<div class="nl-box nls-vs">${this.renderVsPane(brew)}</div>` : '';
-                const next = shared ? '' : `<div class="nls-next">${this.renderNextPane(brew)}</div>`;
+                const next = shared || plain ? '' : `<div class="nls-next">${this.renderNextPane(brew)}</div>`;
                 const comments = shared ? [] : this.normalizeCommentList(brew.comments, `brew-${id}`, brew.date);
                 const bar = `<div class="nls-top nl-navbar"${ph ? ' data-photo' : ''}><button type="button" class="nl-glass" onclick="app.closeSession()" aria-label="Back"><svg class="nl-ic"><use href="#i-arrow-left"/></svg></button><div class="nl-tright"><button type="button" class="nl-glass" onclick="app.shareItem('session', '${app.escJs(id)}', event)" aria-label="Share"><svg class="nl-ic"><use href="#i-share-2"/></svg></button>${more}<button type="button" class="nl-glass" onclick="app.openSettings()" aria-label="Settings"><svg class="nl-ic"><use href="#i-gear"/></svg></button></div></div>`;
                 return `${shared ? '' : bar}
@@ -30778,7 +30872,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     notes: num('notes'), rating: num('rating'), verdict: form.verdict ? form.verdict.value : '', isMaster: !!(document.getElementById('isMasterInput') || {}).checked,
                     roastDate: form.roastDate ? String(form.roastDate.value || '') : '', equipment: eq, recipeName: this.recipeName || '',
                     ...(this.collectMethodExtras ? this.collectMethodExtras(method) : {}),
-                    photo, share: this.share ? { ...this.share } : null
+                    photo, share: this.share ? { ...this.share } : null, simple: !!this.logSimple   // (v21.14: opens again in the same mode)
                 };
             },
 
@@ -31576,6 +31670,151 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 try { await this.setPush(true); } finally { this.closePushAsk(); }
             },
             closePushAsk() { const m = document.getElementById('push-ask-modal'); if (m) m.classList.remove('active'); },
+            // ===================== v21.14: Simple mode for the Log =====================
+            // Maceo, Dec 5, passing on a member's ask: "a simple mode where its super straight foward, not for coffee nerds, just
+            // for somone with a brevel or instant, or buying a coffee, quick easy social media review". A switch at the top of
+            // every Log, Simple | Detailed. Simple asks only what you had (the methods as tiles, Café first), a photo, stars, a few
+            // words to tap and your own words; everything else is hidden, not cleared. The mode sticks per person: what they last
+            // picked on this phone, else how their last session was logged (on another phone), else Detailed. Sign-up asks which
+            // they'd like (wlLogMode); people who were here before see a small "Try Simple mode" bubble the next time they log,
+            // once. A simple session is saved with simple: true (kept in the server's extras): the coach never treats it as a
+            // best shot, and its page has no advice or comparison (there are no numbers to steer by).
+            LOG_MODE_KEY: 'dialed_log_mode',
+            SIMPLE_HINT_KEY: 'dialed_simple_hint',
+            SIMPLE_FIRST: ['Café', 'Espresso', 'Instant'],
+            SIMPLE_WORDS: {
+                coffee: ['Smooth', 'Sweet', 'Strong', 'Creamy', 'Chocolatey', 'Nutty', 'Fruity', 'Bitter', 'Sour', 'Watery'],
+                tea: ['Smooth', 'Sweet', 'Floral', 'Fruity', 'Grassy', 'Malty', 'Earthy', 'Smoky', 'Bitter', 'Weak']
+            },
+            logModeMap() {
+                try { const m = JSON.parse(safeGet(this.LOG_MODE_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch (e) { return {}; }
+            },
+            rememberLogMode(mode, who = this.user) {
+                if (!who || (mode !== 'simple' && mode !== 'detailed')) return;
+                const m = this.logModeMap(); m[String(who)] = mode; safeSet(this.LOG_MODE_KEY, JSON.stringify(m));
+            },
+            logModeFor(who = this.user) {
+                const m = this.logModeMap()[String(who || '')];
+                if (m === 'simple' || m === 'detailed') return m;
+                let last = null;
+                this.brews.forEach(b => { if (this.getBrewOwner(b) === who && (!last || this.toTime(b.date) > this.toTime(last.date))) last = b; });
+                return last && last.simple ? 'simple' : 'detailed';
+            },
+            // a session with nothing to steer by: logged in Simple, or a method with no numbers (Café)
+            isPlainBrew(b) { return !!(b && (b.simple || (!this.isTeaBrew(b) && this.methodProfile(b.method).noNumbers))); },
+
+            // the Log has opened (new, a clone, a draft, an edit): its mode. An edit or a draft keeps its own; a Shot Logger shot
+            // is Detailed; anything else is this person's mode. Simple picks the method you last had on this coffee for you.
+            applyLogMode(src) {
+                const form = this.getBrewForm(); if (!form) return;
+                const editing = !!form.elements.id.value;
+                const mode = src && typeof src.simple === 'boolean' ? (src.simple ? 'simple' : 'detailed')
+                    : editing ? (src && src.simple ? 'simple' : 'detailed') : this.logModeFor();
+                this.setLogMode(mode, false);
+                if (mode === 'simple' && !editing && !form.method.value) {
+                    const opts = [...form.method.options].map(o => o.value);
+                    let last = null;
+                    (this.detailBrews || []).forEach(b => { if (this.getBrewOwner(b) === this.user && opts.includes(b.method) && (!last || this.toTime(b.date) > this.toTime(last.date))) last = b; });
+                    if (last) this.simpleMethod(last.method);
+                }
+                this.maybeSimpleHint(editing);
+            },
+            setLogMode(mode, remember = true) {
+                const simple = mode === 'simple';
+                this.logSimple = simple;
+                const modal = document.getElementById('brew-modal'), form = this.getBrewForm();
+                if (modal) modal.classList.toggle('is-simple', simple);
+                document.querySelectorAll('#log-mode [data-mode]').forEach(b => b.setAttribute('aria-checked', String(b.getAttribute('data-mode') === (simple ? 'simple' : 'detailed'))));
+                if (form) form.noValidate = simple;   // (hidden boxes aren't asked for; Save checks what Simple asks)
+                const lbl = document.getElementById('notes-label'); if (lbl) lbl.textContent = simple ? 'What did you think?' : 'Observations';
+                const pl = document.querySelector('#brew-modal .photo-label'); if (pl) pl.textContent = simple ? 'Photo' : 'Session photo (optional)';
+                if (form && form.notes) form.notes.placeholder = simple ? 'Tell your friends about it' : '';
+                if (remember) { this.rememberLogMode(simple ? 'simple' : 'detailed'); this.closeSimpleHint(); }
+                if (simple) this.paintSimple();
+                else { const f = this.getBrewForm(); if (f && f.method) this.paintMethodFields(f.method.value); if (this.renderNotePicker) this.renderNotePicker(); }
+            },
+            paintSimple() { this.paintSimpleMethods(); this.paintSimpleStars(); this.paintSimpleWords(); },
+            simpleMethodLabel(m) { return m === 'OXO Rapid Brewer' ? 'OXO' : this.methodMenuLabel(m); },
+            paintSimpleMethods() {
+                const box = document.getElementById('simple-methods'), form = this.getBrewForm(); if (!box || !form) return;
+                const opts = [...form.method.options].map(o => o.value).filter(Boolean);
+                const list = [...this.SIMPLE_FIRST.filter(m => opts.includes(m)), ...opts.filter(m => !this.SIMPLE_FIRST.includes(m))];
+                const cur = form.method.value;
+                box.innerHTML = list.map(m => `<button type="button" class="sm-method${/^\S{9,}$/.test(this.simpleMethodLabel(m)) ? ' tight' : ''}" role="radio" aria-checked="${m === cur}" data-m="${this.esc(m)}" onclick="app.simpleMethod(this.getAttribute('data-m'))"><svg class="icon" aria-hidden="true"><use href="${this.methodIconUse(m)}"/></svg><span>${this.esc(this.simpleMethodLabel(m))}</span></button>`).join('');
+            },
+            simpleMethod(m) {
+                const form = this.getBrewForm(); if (!form || ![...form.method.options].some(o => o.value === m)) return;
+                if (form.method.value !== m) { form.method.value = m; this.onMethodChange(m); }
+                const box = document.getElementById('simple-methods'); if (box) box.classList.remove('sm-ask');
+                this.paintSimpleMethods();
+            },
+            paintSimpleStars() {
+                const box = document.getElementById('simple-stars'), form = this.getBrewForm(); if (!box || !form) return;
+                const r = this.normalizeRating(form.rating.value);
+                box.innerHTML = [1, 2, 3, 4, 5].map(i => `<button type="button" class="sm-star${i <= r ? ' on' : i - 0.5 === r ? ' half' : ''}" aria-label="${i} star${i > 1 ? 's' : ''}" aria-pressed="${i <= r}" onclick="app.simpleStar(${i})"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>`).join('');
+            },
+            simpleStar(i) {
+                const form = this.getBrewForm(); if (!form) return;
+                const v = this.normalizeRating(form.rating.value) === i ? 0 : i;   // (the same star again takes it off)
+                form.rating.value = v; this.updateRatingDisplay(v); this.paintSimpleStars();
+            },
+            paintSimpleWords() {
+                const box = document.getElementById('simple-words'); if (!box) return;
+                const picked = new Set((this.selFlavors || []).map(n => String(n).toLowerCase()));
+                box.innerHTML = this.SIMPLE_WORDS[this.logKind === 'tea' ? 'tea' : 'coffee'].map(w => `<button type="button" class="sm-word" aria-pressed="${picked.has(w.toLowerCase())}" data-w="${w}" onclick="app.simpleWord(this.getAttribute('data-w'))">${w}</button>`).join('');
+            },
+            simpleWord(w) {
+                this.selFlavors = this.selFlavors || [];
+                const i = this.selFlavors.findIndex(n => String(n).toLowerCase() === String(w).toLowerCase());
+                if (i >= 0) this.selFlavors.splice(i, 1); else this.selFlavors.push(w);
+                this.paintSimpleWords();
+            },
+            // Save in Simple: the one thing it asks is what you had
+            simpleReady(form) {
+                if (!this.logSimple || (form && form.method && form.method.value)) return true;
+                const box = document.getElementById('simple-methods');
+                if (box) { box.classList.remove('sm-ask'); void box.offsetWidth; box.classList.add('sm-ask'); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+                this.showToast(this.logKind === 'tea' ? 'Pick how you made it.' : 'Pick what you had.');
+                return false;
+            },
+
+            // ---- the one-time bubble for people who were here before simple mode
+            maybeSimpleHint(editing) {
+                const box = document.getElementById('simple-hint'); if (!box) return;
+                box.hidden = true;
+                if (editing || this.logSimple || safeGet(this.SIMPLE_HINT_KEY) || this.logModeMap()[String(this.user || '')] || !this.user) return;
+                if (typeof window !== 'undefined' && (window.__storeShots || window.__tapProbe)) return;   // (the simulator's screenshot and tap runs)
+                safeSet(this.SIMPLE_HINT_KEY, String(Date.now()));   // shown once, whatever they answer
+                box.innerHTML = `<b>Try Simple mode</b><p>Just a photo, stars and a few words. Good for cafés, instant and quick cups.</p>
+                    <div class="sh-actions"><button type="button" class="btn-primary sh-try" onclick="app.simpleHintTry()">Try it</button><button type="button" class="sh-later" onclick="app.closeSimpleHint()">Not now</button></div>`;
+                box.hidden = false;
+            },
+            simpleHintTry() { this.setLogMode('simple'); },
+            closeSimpleHint() { const box = document.getElementById('simple-hint'); if (box) box.hidden = true; },
+
+            // ---- sign-up: Simple or Detailed (wl step 'logmode', after the name)
+            wlLogModeHtml(s) {
+                const pick = s.logMode || '', esc = v => this.esc(v);
+                const opt = (k, title, line, icon) => `<button type="button" class="wl-mode${pick === k ? ' on' : ''}" role="radio" aria-checked="${pick === k}" data-k="${k}" onclick="app.wlLogMode(this.getAttribute('data-k'))">
+                    <span class="wl-mode-ic"><svg class="icon" aria-hidden="true"><use href="${icon}"/></svg></span><span class="wl-mode-t"><b>${esc(title)}</b><small>${esc(line)}</small></span></button>`;
+                return `<div class="wl-step wl-logmode">
+                    ${this.wlTop(2, 'name')}
+                    <h2 class="wl-h2">How do you want to log?</h2>
+                    <p class="wl-sub">You can switch any time at the top of the Log.</p>
+                    <div class="wl-modes" role="radiogroup" aria-label="How you want to log">
+                        ${opt('simple', 'Simple', 'A photo, stars and a few words. For cafés, instant and quick cups.', '#i-camera')}
+                        ${opt('detailed', 'Detailed', 'Grind, dose, time and taste, with a coach that tells you what to change next.', '#i-target')}
+                    </div>
+                    <div class="wl-actions"><button type="button" class="btn-primary wl-main" id="wl-mode-next" onclick="app.wlGo('gear')"${pick ? '' : ' disabled'}>Continue</button></div>
+                </div>`;
+            },
+            wlLogMode(k) {
+                const s = this.wl; if (!s || (k !== 'simple' && k !== 'detailed')) return;
+                s.logMode = k;
+                document.querySelectorAll('.wl-mode').forEach(b => { const on = b.getAttribute('data-k') === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+                const next = document.getElementById('wl-mode-next'); if (next) next.disabled = false;
+            },
+
         };
         window.onload = () => app.init();
     </script>

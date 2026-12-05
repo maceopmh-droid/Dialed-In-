@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- Dialed In v21.13 -->
+<!-- Dialed In v21.14 -->
 <html lang="en">
 <head>
     <link rel="apple-touch-icon" href="icon.png">
-    <meta name="dialed-in-version" content="21.13">
+    <meta name="dialed-in-version" content="21.14">
     <meta charset="UTF-8">
     <meta name="theme-color" content="#F3EEE4">
     <script id="theme-boot">
@@ -74,6 +74,7 @@
 @@include css/26-learn.css
 @@include css/27-learn-tree.css
 @@include css/28-learn-atlas.css
+@@include css/29-simple.css
     </style>
 </head>
 <body>
@@ -127,6 +128,7 @@
         <symbol id="i-method-aeropress" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="5" rx="1.2"/><path d="M6.5 8h11M9 8v9.5h6V8"/><path d="M6.5 17.5h11M12 17.5v3.5"/></symbol>
         <symbol id="i-method-rapid" viewBox="0 0 24 24"><path d="M8.5 3.2h7M12 3.2v3"/><rect x="7.8" y="6.2" width="8.4" height="8.6" rx="1.6"/><path d="M6.6 14.8h10.8"/><path d="M8.2 15.4 9.3 20.8h5.4l1.1-5.4"/></symbol>
         <symbol id="i-method-phin" viewBox="0 0 24 24"><path d="M7.4 3.6h9.2"/><path d="M8 6.2h8l-.7 6.6H8.7Z"/><path d="M4.6 12.8h14.8"/><path d="M11 15v1.2M13 15v1.2"/><path d="M7.4 17.4h9.2l-.9 3.2H8.3Z"/></symbol>
+        <symbol id="i-method-cafe" viewBox="0 0 24 24"><path d="M6 6.6h12"/><path d="M7.4 6.6 8 4.2h8l.6 2.4"/><path d="m7 6.6 1.4 13a1.6 1.6 0 0 0 1.6 1.4h4a1.6 1.6 0 0 0 1.6-1.4L17 6.6"/><path d="M7.7 11h8.6M8.1 15.4h7.8"/></symbol>
         <symbol id="i-method-instant" viewBox="0 0 24 24"><rect x="7.4" y="3.4" width="9.2" height="3.1" rx="1"/><path d="M8 6.5h8l.9 2.4V19a2 2 0 0 1-2 2H9.1a2 2 0 0 1-2-2V8.9Z"/><path d="M7.1 11.4h9.8M7.1 16.2h9.8"/></symbol>
         <symbol id="i-method-cold-brew" viewBox="0 0 24 24"><path d="M6 4h12l-1.4 15.1a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9Z"/><rect x="8.6" y="9" width="3" height="3" rx=".7"/><rect x="12.4" y="12.4" width="3" height="3" rx=".7"/><path d="M15.4 2.2l-1.4 5"/></symbol>
 
@@ -539,7 +541,7 @@
                 </div>
             </div>
 
-            <div class="app-version">Dialed In · v21.13</div>
+            <div class="app-version">Dialed In · v21.14</div>
         </div>
     </div>
 
@@ -635,7 +637,15 @@
     <!-- Brew Modal -->
     <div id="brew-modal" class="modal" onclick="if(event.target===this) app.closeBrewModal()">
         <div class="modal-card">
-            <h2 id="brew-modal-title">Log a session</h2>
+            <!-- v21.14: Simple or Detailed, at the top of every Log (68-simple.js) -->
+            <div class="log-head">
+                <h2 id="brew-modal-title">Log a session</h2>
+                <div class="seg-control log-mode" id="log-mode" role="radiogroup" aria-label="Simple or detailed">
+                    <button type="button" role="radio" aria-checked="false" data-mode="simple" onclick="app.setLogMode('simple')">Simple</button>
+                    <button type="button" role="radio" aria-checked="true" data-mode="detailed" onclick="app.setLogMode('detailed')">Detailed</button>
+                </div>
+                <div id="simple-hint" class="simple-hint" role="note" hidden></div>
+            </div>
             
             <!-- Timer -->
             <div class="timer-hero">
@@ -649,6 +659,9 @@
             <form onsubmit="app.handleBrewSubmit(event)" oninput="app.onBrewFormInput(event)" onkeydown="app.brewFormKey(event)">
                 <input type="hidden" name="id" id="brew-edit-id">
                 <div class="bf-col bf-main">
+
+                <!-- v21.14: Simple asks what you had, as tiles (the same methods as the menu below) -->
+                <div class="simple-only sm-block"><label>What did you have?</label><div class="sm-methods" id="simple-methods" role="radiogroup" aria-label="What did you have?"></div></div>
 
                 <div class="brew-grid-2" style="display:grid; grid-template-columns:1fr 1fr; gap:1.2rem;">
                     <div>
@@ -756,11 +769,14 @@
 
                 </div>
                 <div class="bf-col bf-end">
-                <label>Observations</label>
+                <!-- v21.14: Simple's stars and a few words to tap -->
+                <div class="simple-only sm-block"><label>Your rating</label><div class="sm-stars" id="simple-stars"></div></div>
+                <div class="simple-only sm-block"><label>In a few words</label><div class="sm-words" id="simple-words"></div></div>
+                <label id="notes-label">Observations</label>
                 <textarea name="notes" rows="2" oninput="app.renderTasteTip()"></textarea>
 
                 <!-- Rating Slider -->
-                <label>Session Rating (Optional)</label>
+                <label id="rating-label">Session Rating (Optional)</label>
                 <div class="rating-slider-group">
                     <div class="rating-display unrated" id="rating-display">Skip Rating</div>
                     <div class="rt-track"><input type="range" name="rating" id="rating-slider" min="0" max="5" value="0" step="0.5" aria-label="Session rating" oninput="app.updateRatingDisplay(this.value)"></div>
@@ -966,6 +982,7 @@
 @@include js/app/65-instant.js
 @@include js/app/66-names.js
 @@include js/app/67-push-ask.js
+@@include js/app/68-simple.js
 @@include js/app/99-end.js
 @@include js/99-boot.js
     </script>
