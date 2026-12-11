@@ -11,6 +11,7 @@
 //
 //   node supabase/test_learn.js --host <socket dir or host> [--user postgres]
 const { execSync } = require('child_process');
+const { psql: pgsync } = require('./lib/pgsync');
 const fs = require('fs');
 const path = require('path');
 const L = require('../src/js/07-learn-engine.js');
@@ -19,7 +20,7 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
 const HOST = arg('host'), USER = arg('user') || 'postgres';
 if (!HOST) { console.error('usage: node supabase/test_learn.js --host <socket dir or host> [--user postgres]'); process.exit(2); }
 const DB = process.env.LEARN_TEST_DB || 'dialed_learn_test';
-const psql = (sql, db = DB) => execSync(`psql -h ${HOST} -U ${USER} -d ${db} -Atq -v ON_ERROR_STOP=1`, { input: sql, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+const psql = (sql, db = DB) => pgsync({ host: HOST, user: USER, db }, sql).trim();   // psql's output and errors, without starting psql for every call (lib/pgsync.js)
 const q = s => `'${String(s).replace(/'/g, "''")}'`;
 let fails = 0, passes = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; else passes++; };
 

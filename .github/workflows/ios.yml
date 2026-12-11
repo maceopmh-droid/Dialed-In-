@@ -1,6 +1,8 @@
 # The iPhone app. Builds the same index.html into a native shell (Capacitor) on GitHub's Mac computers, so nobody needs
 # Xcode. Every run: builds for the iPhone simulator, opens it there and saves screenshots (light and dark) to the run.
 # When Maceo's App Store Connect key is in the secrets, it also signs the app and sends it to TestFlight.
+# (Dec 2026: TestFlight goes first and the simulator boots in the background while the app builds, so the upload is
+# sent ~1.5 minutes sooner and the run ends ~half as long; the simulator used to boot from cold after the upload.)
 #   secrets  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App Store Connect, Users and Access, Integrations, a key with Admin
 #            access), APPLE_TEAM_ID (developer.apple.com, Membership)
 #   variable IOS_BUNDLE_ID (Settings, Variables; defaults to com.dialedincoffeeapp.ios): must match the app in App Store Connect
@@ -77,7 +79,16 @@ jobs:
           [ -n "$x" ] && sudo xcode-select -s "$x"
           v=$(xcodebuild -version | head -1); echo "::notice title=Xcode::$v"
           [ "$(echo "$v" | sed -E 's/Xcode ([0-9]+).*/\1/')" -ge 26 ] || { echo "::error title=Xcode::$v is older than Xcode 26; Apple won't take the upload."; exit 1; }
+      - name: Start the iPhone simulator booting (it takes minutes; it boots while the app builds, for the screenshots at the end)
+        continue-on-error: true
+        run: |
+          dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 17')))")
+          echo "SIM=$dev" >> "$GITHUB_ENV"
+          # in the background: the boot goes on through the next steps (the screenshots step waits for it to finish)
+          nohup xcrun simctl boot "$dev" > "$RUNNER_TEMP/sim-boot.log" 2>&1 &
+          echo "booting $dev"
       - name: Make the iPhone project
+        id: make
         working-directory: native
         run: |
           set -e
@@ -91,12 +102,6 @@ jobs:
           echo "::notice title=iPhone app::bundle ID $BUNDLE_ID, version $(cat www/version.txt), build ${{ github.run_number }}, app ID in capacitor.config.json: $(node -p "require('./capacitor.config.json').appId")"
           if [ -d ios/App/App.xcworkspace ]; then echo "XC=-workspace ios/App/App.xcworkspace" >> "$GITHUB_ENV"; else echo "XC=-project ios/App/App.xcodeproj" >> "$GITHUB_ENV"; fi
           xcodebuild -version | head -1
-      - name: Build for the simulator
-        working-directory: native
-        run: |
-          set -o pipefail
-          xcodebuild $XC -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/dd TARGETED_DEVICE_FAMILY=1 CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" build | tail -25
       - name: Is there an App Store Connect key yet?
         id: cfg
         run: |
@@ -213,14 +218,25 @@ jobs:
           [ -f "$S/profile.env" ] && [ ! -f "$S/uploaded" ] || exit 0
           export $(grep -v '^$' "$S/asc.env" | xargs)
           node scripts/apple-sign.js --undo "$S" || true
+      - name: Build for the simulator (after TestFlight, so the upload isn't kept waiting)
+        if: ${{ !cancelled() && steps.make.outcome == 'success' }}
+        working-directory: native
+        run: |
+          set -o pipefail
+          xcodebuild $XC -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd TARGETED_DEVICE_FAMILY=1 CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$VERSION" build | tail -25
       - name: Open it in the simulator and take screenshots
         if: always()
         working-directory: native
         continue-on-error: true
         run: |
           set -e
-          dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 17')))")
-          xcrun simctl boot "$dev"; xcrun simctl bootstatus "$dev" -b >/dev/null
+          dev="$SIM"   # (started booting near the start of the run)
+          if [ -z "$dev" ]; then
+            dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone 16') or x['name'].startswith('iPhone 17')))")
+            xcrun simctl boot "$dev" || true
+          fi
+          s=$(date +%s); xcrun simctl bootstatus "$dev" -b >/dev/null; echo "simulator ready (waited $(( $(date +%s) - s )) s more for it)"
           app=build/dd/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl install "$dev" "$app"
           mkdir -p build/shots
@@ -232,6 +248,7 @@ jobs:
             xcrun simctl io "$dev" screenshot "build/shots/$look.png"
           done
           ls -la build/shots
+          xcrun simctl shutdown "$dev" || true   # (a running simulator held up the end of the job by a minute or more)
       - uses: actions/upload-artifact@v4
         if: always()
         with:

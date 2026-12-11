@@ -3,7 +3,7 @@
 // pull_events returns through the app's own code (from index.html) to confirm the app reads it correctly.
 //
 //   node supabase/test_api.js --host <socket dir or host> [--user postgres] [--html index.html]
-const { execSync } = require('child_process');
+const { psql: pgsync } = require('./lib/pgsync');
 const path = require('path');
 const { loadApp } = require('./lib/app_in_node');
 
@@ -11,7 +11,7 @@ const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? proc
 const HOST = arg('host'), USER = arg('user') || 'postgres', HTML = arg('html') || path.join(__dirname, '..', 'index.html');
 if (!HOST) { console.error('usage: node supabase/test_api.js --host <socket dir or host> [--user postgres]'); process.exit(2); }
 const DB = process.env.API_TEST_DB || 'dialed_api_test';
-const psql = (sql, db = DB) => execSync(`psql -h ${HOST} -U ${USER} -d ${db} -Atq -v ON_ERROR_STOP=1`, { input: sql, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+const psql = (sql, db = DB) => pgsync({ host: HOST, user: USER, db }, sql).trim();   // psql's output and errors, without starting psql for every call (lib/pgsync.js)
 const q = s => `'${String(s).replace(/'/g, "''")}'`;
 let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
 

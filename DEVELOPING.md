@@ -103,6 +103,13 @@ source of truth and the patch modules are frozen history.
 Here, and on every push (`.github/workflows/checks.yml`): the build check, the privacy rules
 (`supabase/test_rls.py`) and the app's database calls (`supabase/test_api.js`), on a throwaway Postgres.
 
+The server tests and the stand-in (`supabase/dev_server.js`) reach Postgres through `supabase/lib/pgsync.js` (Dec 2026):
+the same output and errors as `psql -Atq -v ON_ERROR_STOP=1`, a fresh session per call, but without starting psql each
+time (~30 ms a call before), so `test_api.js` takes ~9 s instead of ~30 s and a stand-in call ~18 ms instead of ~44 ms.
+Anything psql treats specially (a backslash command, a `:VARIABLE`, COPY from stdin) and a server that asks for a
+password still go to the real psql. `supabase/test_pgsync.js` (also on every push) checks it against psql call by call;
+`DIALED_PSQL=spawn` uses the real psql for every call, to compare.
+
 Learn (v19.0): `node tools/test_learn.js` checks the recognizer's expected results and the content files (every fact
 has a source listed on its page, labels, months, ids); `node tools/learn_ids.js --check` that the database accepts exactly
 the recognizer's ids; `supabase/test_learn.js` the tags on save and who's counted in Learn's community numbers.

@@ -14,7 +14,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync } = require('child_process');
+const { psql: pgsync } = require('./lib/pgsync');
 
 const arg = (k, d = null) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const HOST = arg('host'), USER = arg('user', 'postgres'), DB = arg('db', 'dialed_dev'), PORT = Number(arg('port', 54321));
@@ -23,9 +23,9 @@ const FILES = path.join(require('os').tmpdir(), 'dialed-dev-storage-' + DB);
 const log = (...a) => { if (!process.argv.includes('--quiet')) console.log(...a); };
 
 // ---------------------------------------------------------------- Postgres
+// (lib/pgsync.js: psql's output and its verbose errors, without starting psql for every call)
 function psql(sql, db = DB) {
-  return execFileSync('psql', ['-h', HOST, '-U', USER, '-d', db, '-Atq', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose'],
-    { input: '\\set VERBOSITY verbose\n' + sql, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  return pgsync({ host: HOST, user: USER, db }, sql, { verbose: true }).trim();
 }
 const lit = v => v === null || v === undefined ? 'null' : (typeof v === 'object' ? `'${JSON.stringify(v).replace(/'/g, "''")}'::jsonb` : (typeof v === 'number' || typeof v === 'boolean' ? String(v) : `'${String(v).replace(/'/g, "''")}'`));
 const asWho = (sub, sql) => psql(`set role ${sub ? 'authenticated' : 'anon'}; set request.jwt.claim.sub to '${sub || ''}';\n${sql}`);
