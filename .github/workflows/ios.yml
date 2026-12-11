@@ -1,9 +1,9 @@
 # The iPhone app. Builds the same index.html into a native shell (Capacitor) on GitHub's Mac computers, so nobody needs
 # Xcode. Every run: builds for the iPhone simulator, opens it there and saves screenshots (light and dark) to the run.
 # When Maceo's App Store Connect key is in the secrets, it also signs the app and sends it to TestFlight.
-# (Dec 2026: the screenshots run on a second Mac beside the TestFlight build. A new simulator takes ~9 minutes to boot
-# on GitHub's Macs, and it used to come after the upload in the same job; booting it beside the build slowed the build
-# down as much. So: the upload no longer waits for a simulator build, and the run ends ~4 minutes sooner.)
+# (Dec 2026: the screenshots run on a second Mac beside the TestFlight build, so the upload no longer waits for a
+# simulator build first, and the simulator's slow first boot (5 to 9 minutes on GitHub's Macs, then slow launches)
+# holds up nothing but the screenshots. Booting it in the background of the same job slowed the build as much.)
 #   secrets  ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (App Store Connect, Users and Access, Integrations, a key with Admin
 #            access), APPLE_TEAM_ID (developer.apple.com, Membership)
 #   variable IOS_BUNDLE_ID (Settings, Variables; defaults to com.dialedincoffeeapp.ios): must match the app in App Store Connect
