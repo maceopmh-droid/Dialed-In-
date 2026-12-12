@@ -1417,6 +1417,70 @@ begin
     'unit', unit, 'start', ws, 'end', we, 'yourSessions', mine, 'people', brewing);
 end $$;
 
+-- ---------------------------------------------------------------- v21.15: the Year in Coffee's "all of Dialed In"
+-- Maceo, Dec 12: every Year in Coffee should show "the community's usage and stuff as a whole like was originally
+-- planned" (the first one's crew was everyone; now it's one private group among many people). Counts over everyone's
+-- sessions of that year, never one person's: Only me sessions count for nobody (as in the goals and awards). Coffee
+-- names come only from sessions shared with Everyone; methods, origins and tasting notes are counted from all the rest.
+-- With "me", where the signed-in person stands: their share of the sessions and their place among the people who logged.
+create or replace function community_year(yr int default null, tz text default 'America/Chicago') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  y int := coalesce(yr, extract(year from now() at time zone tz)::int);
+  a timestamptz := make_timestamptz(y, 1, 1, 0, 0, 0, tz);
+  b timestamptz := make_timestamptz(y + 1, 1, 1, 0, 0, 0, tz);
+  me_id uuid := me(); r jsonb;
+begin
+  if me_id is null then raise exception 'Sign in and claim your name first.' using errcode = '28000'; end if;
+  with s as (
+    select s.id, s.owner_id, s.method, s.dose, s.yield, s.time_s, s.rating, s.audience, s.extras, s.flavor_notes,
+           s.brewed_at at time zone tz as lt, coalesce(k.kind, 'coffee') as kind, k.origin, k.name as cname,
+           coalesce(nullif(btrim(ro.name), ''), nullif(btrim(k.roaster_text), '')) as roaster
+      from sessions s join profiles p on p.id = s.owner_id and p.auth_id is not null
+      left join coffees k on k.id = s.coffee_id left join roasters ro on ro.id = k.roaster_id
+     where s.deleted_at is null and s.audience <> 'only_me' and s.brewed_at >= a and s.brewed_at < b),
+  per as (select owner_id, count(*) n from s group by owner_id),
+  ranked as (select owner_id, n, rank() over (order by n desc) rk from per),
+  orig as (select initcap(btrim(o)) o, count(*) n from s, regexp_split_to_table(coalesce(s.origin, ''), '\s*[,/&+]\s*') o
+            where s.kind = 'coffee' and btrim(o) <> '' group by 1),
+  notes as (select initcap(lower(btrim(n))) n, count(*) c from s, lateral (
+              select jsonb_object_keys(s.flavor_notes) n where jsonb_typeof(s.flavor_notes) = 'object'
+              union select regexp_split_to_table(coalesce(s.extras->>'flavors', ''), '\s*,\s*') where jsonb_typeof(s.flavor_notes) is distinct from 'object') f
+            where btrim(n) <> '' group by 1),
+  cof as (select roaster, cname, count(*) n, count(distinct owner_id) people from s
+           where s.audience = 'everyone' and s.kind = 'coffee' and coalesce(btrim(cname), '') <> '' group by roaster, cname)
+  select jsonb_build_object(
+    'year', y,
+    'sessions', (select count(*) from s),
+    'people', (select count(*) from per),
+    'members', (select count(*) from profiles where auth_id is not null and coalesce(joined_at, created_at) < b),
+    'joined', (select count(*) from profiles where auth_id is not null and coalesce(joined_at, created_at) >= a and coalesce(joined_at, created_at) < b),
+    'days', (select count(distinct lt::date) from s),
+    'grams', (select coalesce(round(sum(coalesce(dose, 0))), 0) from s where kind = 'coffee' and coalesce(method, '') <> 'Café'),
+    'shots', (select count(*) from s where kind = 'coffee' and method ~* 'espresso'),
+    'tea', (select count(*) from s where kind = 'tea'),
+    'cafe', (select count(*) from s where method = 'Café'),
+    'coffees', (select count(distinct lower(coalesce(roaster, '') || '|' || coalesce(cname, ''))) from s where kind = 'coffee'),
+    'roasters', (select count(distinct lower(roaster)) from s where kind = 'coffee' and roaster is not null),
+    'origins', (select count(*) from orig),
+    'originList', (select coalesce(jsonb_agg(jsonb_build_array(o, n) order by n desc, o), '[]') from (select * from orig order by n desc, o limit 10) t),
+    'methods', (select coalesce(jsonb_agg(jsonb_build_array(m, n) order by n desc, m), '[]') from (select method m, count(*) n from s where coalesce(method, '') <> '' group by method) t),
+    'months', (select jsonb_agg((select count(*) from s where extract(month from lt) = i) order by i) from generate_series(1, 12) i),
+    'hour', (select extract(hour from lt)::int from s group by 1 order by count(*) desc, 1 limit 1),
+    'rated', (select count(*) from s where coalesce(rating, 0) > 0),
+    'avg', (select round(avg(rating), 2) from s where coalesce(rating, 0) > 0),
+    'fives', (select count(*) from s where rating >= 5),
+    'likes', (select count(*) from likes l join s on s.id = l.session_id where l.user_id <> s.owner_id),
+    'comments', (select count(*) from comments c join s on s.id = c.session_id where c.deleted_at is null),
+    'notes', (select coalesce(jsonb_agg(jsonb_build_array(n, c) order by c desc, n), '[]') from (select * from notes order by c desc, n limit 8) t),
+    'coffee', (select jsonb_build_object('roaster', roaster, 'name', cname, 'n', n, 'people', people) from cof order by people desc, n desc, cname limit 1),
+    'me', jsonb_build_object('sessions', coalesce((select n from per where owner_id = me_id), 0),
+                             'rank', (select rk from ranked where owner_id = me_id),
+                             'joined', (select coalesce(joined_at, created_at) from profiles where id = me_id)))
+  into r;
+  return r;
+end $$;
+
 -- ---------------------------------------------------------------- v14.5: profiles, suggestions, help requests
 -- Someone's profile, for anyone you can find (outside your circle too): their card and the sessions of theirs you
 -- may see (the row rules decide: what they share with Everyone, unless their profile is private and you don't
@@ -2845,7 +2909,7 @@ revoke execute on function pull_events(), push_event(jsonb), claim_name(text), c
   push_key(), push_ready(), save_push(jsonb), remove_push(text),
   follow(text), unfollow(text), answer_follow(text, boolean), block(text), unblock(text), my_people(), find_people(text),
   create_group(text, boolean), join_group(text), leave_group(uuid), new_invite(uuid), remove_member(uuid, text), set_member_role(uuid, text, text), my_groups(), find_groups(text),
-  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), data_version(),
+  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), community_year(int, text), data_version(),
   coffee_catalog(text, int), set_avatar(text), faces(jsonb), set_crema(int), report_bug(text, jsonb), review_bugs(int), close_bug(uuid, boolean), my_notification_prefs(), set_notification_pref(text, boolean),
   my_shots(int), post_shot(uuid), shot_later(uuid), dismiss_shot(uuid), shot_for_session(text), learn_community(jsonb), learn_overview(), my_frozen_awards(), freeze_awards(text, text, jsonb), set_name(text) from public, anon;
 grant execute on function pull_events(), push_event(jsonb), claim_name(text), create_profile(text, text), my_profile(), set_private(boolean), community_feed(timestamptz, int, text, text, uuid), discover_feed(timestamptz, int, int, text, text, boolean), coffee_community(text, text, timestamptz, int), monthly_highlights(date), report_item(text, text, text),
@@ -2853,7 +2917,7 @@ grant execute on function pull_events(), push_event(jsonb), claim_name(text), cr
   push_key(), push_ready(), save_push(jsonb), remove_push(text),
   follow(text), unfollow(text), answer_follow(text, boolean), block(text), unblock(text), my_people(), find_people(text),
   create_group(text, boolean), join_group(text), leave_group(uuid), new_invite(uuid), remove_member(uuid, text), set_member_role(uuid, text, text), my_groups(), find_groups(text),
-  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), data_version(),
+  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), community_year(int, text), data_version(),
   coffee_catalog(text, int), set_avatar(text), faces(jsonb), set_crema(int), report_bug(text, jsonb), review_bugs(int), close_bug(uuid, boolean), my_notification_prefs(), set_notification_pref(text, boolean),
   my_shots(int), post_shot(uuid), shot_later(uuid), dismiss_shot(uuid), shot_for_session(text), learn_community(jsonb), learn_overview(), my_frozen_awards(), freeze_awards(text, text, jsonb), set_name(text) to authenticated;
 revoke execute on all functions in schema internal from public, anon;
