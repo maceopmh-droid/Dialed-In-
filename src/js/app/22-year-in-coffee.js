@@ -37,6 +37,7 @@
                 const all = this.sessionsBetween(a, b).filter(x => owner(x) === user || crewOK(x)).sort((u, v) => this.localTime(u.date) - this.localTime(v.date));
                 const mine = all.filter(x => owner(x) === user);
                 const D = { user, year, color: this.getUserColor(user), count: mine.length };
+                Object.defineProperty(D, 'rows', { value: mine }); Object.defineProperty(D, 'allRows', { value: all });   // (v21.15: for the globe, the tree and the types)
                 // v21.15: when they joined (yours from your sign-in; someone else's from the people list)
                 const prof = user === this.user && typeof Supa !== 'undefined' && Supa.session ? (Supa.session() || {}).profile || {} : {};
                 const joinedAt = prof.joined || prof.joined_at || '';
@@ -346,8 +347,16 @@
                 const beanName = bn => bn ? (String(bn.name || '').trim() || this.beanLabel(bn)) : 'a coffee';
                 const ring = '<svg class="wr-ring" viewBox="0 0 200 200" role="presentation"><g fill="none" stroke="currentColor"><path d="M100 18c46 0 82 35 82 81s-37 83-83 83-81-38-81-83 36-81 82-81Z" stroke-width="7"/><path d="M101 30c39 0 70 31 70 70s-32 70-71 70-69-31-69-70 31-70 70-70Z" stroke-width="2" opacity=".6"/><path d="M40 60c10-14 26-26 44-30" stroke-width="3" opacity=".5"/></g></svg>';
                 const add = (theme, html, dur = 6500, bg = '') => S.push({ theme, html, dur, bg });
+                this._wrS = S;
                 const pl = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;   // (v21.15: "1 session", never "1 sessions")
                 const word = D.teaOnly ? 'tea' : 'coffee';
+                // v21.15 (Dec 13): what the coffee was, every way Learn reads a bag, and a coffee type for everyone
+                const put = x => { if (x) S.push(x); };
+                const F = D.count ? this.wrCoffeeFacts(D.rows) : null;
+                const V = D.count ? this.wrTypeVector(D.rows) : null, T = this.wrTypeOf(V);
+                D.type = T;
+                const mix = K ? this.wrTypeMix(K, you && T ? T.id : null) : null;
+                const extra = { mine: new Set(F ? F.countries.map(c => c[0]) : []), mix, T };
                 const joinedAt = (you && K && K.me && K.me.joined) || D.joined;
                 const dayOf = v => { const d = new Date(v); return d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); };
                 const joinedOk = joinedAt && new Date(joinedAt).getFullYear() === D.year && (!D.first || dayOf(joinedAt) <= dayOf(this.localTime(D.first.date)));
@@ -355,7 +364,7 @@
                 // v21.15: someone who joined and hasn't logged yet still gets the year: everyone's, then their turn
                 if (!D.count) {
                     add('espresso', `${ring}<div class="wr-k wr-in" style="--d:0">Dialed In's year in coffee</div><div class="wr-cover-year wr-in" style="--d:1">${D.year}</div><div class="wr-p wr-in" style="--d:2">${joinedL ? `You joined on ${esc(joinedL)}. ` : ''}Here's the year everyone had.</div><div class="wr-hint">Tap to start</div>`, 5000);
-                    this.wrappedCommunitySlides(D, K, add, true);
+                    this.wrappedCommunitySlides(D, K, add, true, null, extra);
                     add('you', `<div class="wr-k wr-in" style="--d:0">Your turn</div><div class="wr-big word wr-in" style="--d:1">${D.year + 1}</div><div class="wr-p wr-in" style="--d:2">Next year's story starts with your first cup. Log it, and you're in it.</div><div class="wr-actions wr-in" style="--d:3"><button type="button" onclick="app.closeWrapped();app.gsGo&&app.gsGo('coffee')">Log a cup</button><button type="button" class="ghost" onclick="app.wrappedGo(0)">Replay</button><button type="button" class="ghost" onclick="app.closeWrapped()">Done</button></div>`, 60000);
                     return S;
                 }
@@ -384,10 +393,12 @@
                     add('espresso', `<div class="wr-k wr-in" style="--d:0">${esc(your)} top coffee${D.topCoffees.length > 1 ? 's' : ''}</div><ol class="wr-rank">${rows}</ol>`, 8000);
                 }
 
-                if (D.origins.length && !D.small) {
-                    const chips = D.origins.slice(0, 8).map(([o, n], i) => `<span class="wr-chip wr-in" style="--d:${i + 3}">${esc(o)}<em>${n}</em></span>`).join('');
-                    const roaster = D.roasters[0];
-                    add('matcha', `<div class="wr-k wr-in" style="--d:0">${esc(Y)} tasted coffee from</div><div class="wr-big wr-in" style="--d:1" data-count="${D.origins.length}">${D.origins.length}</div><div class="wr-unit wr-in" style="--d:2">origin${D.origins.length === 1 ? '' : 's'}</div><div class="wr-chips">${chips}</div>${roaster ? `<div class="wr-p wr-in" style="--d:6">Top roaster: <b>${esc(roaster[0])}</b>, ${roaster[1]} session${roaster[1] === 1 ? '' : 's'}.${this.wrappedWhatLine(D)}</div>` : ''}`, 7500);
+                // v21.15: where it grew (the globe), what it was (Learn's tree) and how it was made
+                if (F) {
+                    const roaster = D.roasters && D.roasters[0];
+                    put(this.wrWorldSlide(D, F, { you, share: true }));
+                    put(this.wrTreeSlide(D, F, { you }));
+                    put(this.wrDnaSlide(D, F, { you, tail: roaster && roaster[1] >= 3 ? `<div class="wr-p wr-in" style="--d:6">Top roaster: <b>${esc(roaster[0])}</b>, ${roaster[1]} sessions.</div>` : '' }));
                 }
 
                 if (D.tea) {   // v17.0: the year's tea
@@ -440,7 +451,7 @@
                     add('matcha', `<div class="wr-k wr-in" style="--d:0">The dial-in</div><div class="wr-big wr-in" style="--d:1" data-count="${D.grindChanges}">${D.grindChanges}</div><div class="wr-unit wr-in" style="--d:2">grind change${D.grindChanges === 1 ? '' : 's'}</div>${lines.map((l, i) => `<div class="wr-p wr-in" style="--d:${i + 3};margin-top:${i ? 6 : 16}px">${l}</div>`).join('')}`, 8000);
                 }
 
-                if (D.persona) add('you', `<div class="wr-k wr-in" style="--d:0">${esc(your)} coffee personality</div><div class="wr-big word wr-in" style="--d:1">${esc(D.persona.title)}</div><div class="wr-p wr-in" style="--d:2">${esc(D.persona.text)}</div>`, 7000);
+                if (T) put(this.wrTypeSlide(D, T, V, F, mix, { you, share: true }));   // (v21.15: was the personality)
 
                 if (D.awardCount && D.people.length > 1) {
                     const badges = D.awards.slice(0, 6).map((a, i) => `<div class="wr-badge wr-in" style="--d:${i + 3};--ac:${esc(a.color)}"><span class="ic"><svg class="icon"><use href="#${esc(a.icon)}"/></svg></span><div><div class="bt">${esc(a.title)}</div><div class="bw">×${a.n}</div></div></div>`).join('');
@@ -470,6 +481,8 @@
                     const rows = C.people.map(([n, c], i) => { const f = (C.fives.find(e => e[0] === n) || [n, 0])[1]; return `<div class="wr-bar-row wr-in" style="--d:${i + 1};color:${esc(this.getUserColor(n))}"><span style="color:#EFF6EA">${i + 1}. ${esc(n)}</span><span class="v" style="color:#EFF6EA">${c}${f ? ` · ${f}×5★` : ''}</span><span class="track"><span class="fill" style="width:${(c / max * 100).toFixed(1)}%;--d:${i}"></span></span></div>`; }).join('');
                     add('matcha', `<div class="wr-k wr-in" style="--d:0">The ${D.year} leaderboard</div><div class="wr-big word wr-in" style="--d:1">${esc(C.people[0][0])}</div><div class="wr-p wr-in" style="--d:2">brewed the most, with ${C.people[0][1]} sessions.${C.rated ? ` Together: <b>${C.fiveTotal}</b> five-star cup${C.fiveTotal === 1 ? '' : 's'}, <b>${this.fmtNum(C.avg, 1)}★</b> on average.` : ''}</div><div class="wr-bars-h">${rows}</div>`, 7500);
 
+                    put(this.wrCrewTypesSlide(G, C.people.map(([n]) => [n, n === D.user ? T : this.wrTypeOf(this.wrTypeVector(D.allRows.filter(x => this.getBrewOwner(x) === n)))]).filter(x => x[1])));
+
                     if (C.topCoffees.length) {
                         const list = C.topCoffees.map((c, i) => `<li class="wr-in" style="--d:${i + 1}"><span class="n">${i + 1}</span><span class="t">${esc(c.name)}<span class="s">${c.roaster ? `${esc(c.roaster)} · ` : ''}${c.count} sessions · ${c.who.map(n => esc(n)).join(', ')}</span></span></li>`).join('');
                         add('espresso', `<div class="wr-k wr-in" style="--d:0">Your top coffees together</div><ol class="wr-rank">${list}</ol>`, 8000);
@@ -496,7 +509,7 @@
                     }
                 }
 
-                this.wrappedCommunitySlides(D, K, add, you, D.crew && D.crew.people.length > 1 ? { name: G || 'Your crew', sessions: D.crew.sessions } : null);
+                this.wrappedCommunitySlides(D, K, add, you, D.crew && D.crew.people.length > 1 ? { name: G || 'Your crew', sessions: D.crew.sessions } : null, extra);
                 const kg = D.grams >= 1000 ? `${this.fmtNum(D.grams / 1000, 1)} kg` : `${Math.round(D.grams)} g`;
                 const topName = D.teaOnly ? (D.tea && D.tea.top ? D.tea.top.name : '') : (D.topCoffees[0] ? D.topCoffees[0].name : '');
                 const bestSmall = D.small && D.best && !(D.topCoffees[0] && D.topCoffees[0].count > 1) ? (D.best.bean ? String(D.best.bean.name || '').trim() : '') : '';
@@ -505,7 +518,8 @@
                     ${cell('Sessions', String(D.count))}
                     ${D.teaOnly ? cell('Teas', String(D.tea ? D.tea.teas : 0)) : D.grams >= 100 ? cell('Coffee', kg) : cell('Coffees', String(D.coffees))}
                     ${bestSmall ? cell('Best cup', bestSmall, true) : cell(D.teaOnly ? 'Top tea' : 'Top coffee', topName, true)}
-                    ${D.persona ? cell('Personality', D.persona.title.replace(/^The /, '')) : cell(D.teaOnly ? 'First tea' : 'First cup', this.shortDate(D.first.date))}
+                    ${T ? cell(D.teaOnly ? 'Tea type' : 'Coffee type', this.WR_TYPES[T.id].name.replace(/^The /, '')) : cell(D.teaOnly ? 'First tea' : 'First cup', this.shortDate(D.first.date))}
+                    ${F && F.countries.length ? cell('Countries', String(F.countries.length)) : ''}
                     ${D.awardCount && D.people.length > 1 ? cell('Awards', String(D.awardCount)) : D.level ? cell('Level', D.level.name) : D.best ? cell('Top rated', `${this.fmtNum(D.best.rating)}★`) : ''}
                 </div><div class="wr-actions wr-in" style="--d:2"><button type="button" onclick="app.shareWrapped()">Share</button><button type="button" class="ghost" onclick="app.wrappedGo(0)">Replay</button><button type="button" class="ghost" onclick="app.closeWrapped()">Done</button></div>`, 60000);
                 return S;
@@ -544,8 +558,9 @@
                 return out.length ? `<br>${out.join(' · ')}.` : '';
             },
             // ---- v21.15: all of Dialed In (counts from the server's community_year: everyone's year, never one person's)
-            wrappedCommunitySlides(D, K, add, you, crew = null) {
+            wrappedCommunitySlides(D, K, add, you, crew = null, x = {}) {
                 if (!K || !(K.sessions > 0)) return;
+                const put = sl => { if (sl) this._wrS.push(sl); };   // (v21.15: the globe, the tree, the detail and the types)
                 const esc = v => this.esc(v), fmt = (v, d = 0) => Number(v).toLocaleString(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 });
                 const monthL = i => new Date(D.year, i, 1).toLocaleDateString(undefined, { month: 'long' });
                 const hourL = h => new Date(2020, 0, 1, h).toLocaleTimeString(undefined, { hour: 'numeric' }).replace(':00', '');
@@ -558,11 +573,18 @@
                 const cups = [K.shots ? `<b>${fmt(K.shots)}</b> espresso shot${K.shots === 1 ? '' : 's'}` : '', K.tea ? `<b>${fmt(K.tea)}</b> cup${K.tea === 1 ? '' : 's'} of tea` : '', K.cafe ? `<b>${fmt(K.cafe)}</b> café drink${K.cafe === 1 ? '' : 's'}` : ''].filter(Boolean);
                 const social = K.likes + K.comments > 0 ? ` <b>${fmt(K.likes)}</b> likes and <b>${fmt(K.comments)}</b> comments between members.` : '';
                 if (kg >= 0.1 && !mostlyCrew) add('crema', `<div class="wr-k wr-in" style="--d:0">Together, everyone brewed</div><div class="wr-big wr-in" style="--d:1" data-count="${kg >= 1 ? kg.toFixed(1) : Math.round(K.grams)}" data-dec="${kg >= 1 ? 1 : 0}">${kg >= 1 ? fmt(kg, 1) : Math.round(K.grams)}</div><div class="wr-unit wr-in" style="--d:2">${kg >= 1 ? 'kilos' : 'grams'} of coffee</div><div class="wr-p wr-in" style="--d:3">${cups.length ? `${cups.join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : ''}${social}</div>`);
-                if (K.origins > 0) {
+                // v21.15 (Dec 13): everyone's coffee world (who drinks which country), family tree and cup in detail
+                const KF = this.wrCommunityFacts(K);
+                const globe = this.wrWorldAllSlide(D, K, x.mine);
+                if (globe) put(globe);
+                else if (K.origins > 0) {
                     const chips = (K.originList || []).slice(0, 8).map(([o, n], i) => `<span class="wr-chip wr-in" style="--d:${i + 3}">${esc(o)}<em>${n}</em></span>`).join('');
                     const top = K.coffee && K.coffee.people > 1 ? `<div class="wr-p wr-in" style="--d:7">Most shared coffee: <b>${esc(K.coffee.name)}</b>${K.coffee.roaster ? ` from ${esc(K.coffee.roaster)}` : ''}, brewed by ${K.coffee.people} people.</div>` : '';
                     add('matcha', `<div class="wr-k wr-in" style="--d:0">Everyone tasted coffee from</div><div class="wr-big wr-in" style="--d:1" data-count="${K.origins}">${K.origins}</div><div class="wr-unit wr-in" style="--d:2">origin${K.origins === 1 ? '' : 's'}</div><div class="wr-chips">${chips}</div><div class="wr-p wr-in" style="--d:6"><b>${K.coffees}</b> coffees from <b>${K.roasters}</b> roaster${K.roasters === 1 ? '' : 's'}.</div>${top}`, 7500);
                 }
+                put(this.wrTreeSlide(D, KF, { all: true }));
+                const shared = K.coffee && K.coffee.people > 1 ? ` Most shared: <b>${esc(K.coffee.name)}</b>${K.coffee.roaster ? ` from ${esc(K.coffee.roaster)}` : ''}, brewed by ${K.coffee.people} people.` : '';
+                put(this.wrDnaSlide(D, KF, { all: true, tail: K.coffees ? `<div class="wr-p wr-in" style="--d:6"><b>${K.coffees}</b> coffees from <b>${K.roasters}</b> roaster${K.roasters === 1 ? '' : 's'}.${shared}</div>` : '' }));
                 const methods = K.methods || [];
                 if (methods.length) {
                     const max = methods[0][1];
@@ -574,6 +596,7 @@
                     const chips = (K.notes || []).slice(0, 8).map(([n, c], i) => `<span class="wr-chip wr-in" style="--d:${i + 3}">${esc(note(n))}<em>${c}</em></span>`).join('');
                     add('crema', `<div class="wr-k wr-in" style="--d:0">What everyone tasted</div>${K.rated ? `<div class="wr-big wr-in" style="--d:1" data-count="${K.fives}">${K.fives}</div><div class="wr-unit wr-in" style="--d:2">five-star cup${K.fives === 1 ? '' : 's'}</div><div class="wr-p wr-in" style="--d:3">Out of <b>${fmt(K.rated)}</b> rated sessions, <b>${this.fmtNum(K.avg, 1)}★</b> on average.</div>` : ''}${chips ? `<div class="wr-small wr-in" style="--d:3">Notes found most</div><div class="wr-chips">${chips}</div>` : ''}`, 7500);
                 }
+                if (x.mix) put(this.wrTypeMixSlide(x.mix, you && x.T ? x.T.id : ''));
                 // where you fit (your own story only)
                 const m = K.me || {};
                 if (you && m.sessions > 0 && K.people > 1) {
@@ -620,7 +643,7 @@
                 el.setAttribute('role', 'dialog');
                 el.setAttribute('aria-label', `${D.user}'s ${D.year} Year in Coffee`);
                 el.style.setProperty('--uc', D.color);
-                el.innerHTML = `<div class="wr-bars">${slides.map(() => '<i><b></b></i>').join('')}</div>
+                el.innerHTML = `<div class="wr-bg" aria-hidden="true"><i></i><i></i><i></i></div><div class="wr-bars">${slides.map(() => '<i><b></b></i>').join('')}</div>
                     <div class="wr-top"><span class="wr-who"><b data-face="${this.esc(D.user)}" style="background:${this.esc(D.color)}">${this.esc(this.feedInitial(D.user))}</b>${this.esc(D.user)} · ${D.year}</span><button type="button" class="wr-close" aria-label="Close" onclick="app.closeWrapped()"><svg class="icon"><use href="#i-x"/></svg></button></div>
                     <div class="wr-stage"></div>`;
                 document.body.appendChild(el);
@@ -652,11 +675,24 @@
                 const W = this._wr;
                 if (!W) return;
                 if (i >= W.slides.length) { this.closeWrapped(); return; }
+                const prev = W.shown === undefined ? -1 : W.shown;
                 W.i = Math.max(0, i);
                 const s = W.slides[W.i];
                 const stage = W.el.querySelector('.wr-stage');
-                stage.innerHTML = `<section class="wr-slide wr-t-${s.theme}" style="--uc:${this.esc(W.D.color)}${s.bg ? `;--crew-g:${this.esc(s.bg)}` : ''}">${s.html}</section>`;
-                W.el.classList.toggle('wr-light', s.theme === 'crema' || s.theme === 'gold');
+                // v21.15: the slide before lifts away while this one rises in, over colors that blend from one to the other
+                if (W.cleanup) { try { W.cleanup(); } catch (e) { /* gone */ } W.cleanup = null; }
+                const motion0 = this.motionOK();
+                stage.querySelectorAll('.wr-slide').forEach(old => {
+                    if (!motion0 || old.classList.contains('wr-leave')) { old.remove(); return; }
+                    old.classList.add('wr-leave'); if (W.i < prev) old.classList.add('back');
+                    setTimeout(() => old.remove(), 450);
+                });
+                stage.insertAdjacentHTML('beforeend', `<section class="wr-slide wr-t-${s.theme}" style="--uc:${this.esc(W.D.color)}${s.bg ? `;--crew-g:${this.esc(s.bg)}` : ''}">${s.html}</section>`);
+                const sec = stage.lastElementChild;
+                W.shown = W.i;
+                this.wrApplyPalette(W.el, this.wrPalette(s, W.D));
+                this.wrSplitWords(sec);
+                if (s.mount) { try { W.cleanup = s.mount(sec, W) || null; } catch (e) { W.cleanup = null; } }
                 W.el.querySelectorAll('.wr-bars i').forEach((bar, k) => {
                     bar.className = k < W.i ? 'past' : k === W.i ? 'now' : '';
                     const b = bar.querySelector('b');
@@ -665,10 +701,10 @@
                 });
                 // numbers count up
                 const motion = this.motionOK();
-                stage.querySelectorAll('[data-count]').forEach(el => {
+                sec.querySelectorAll('[data-count]').forEach(el => {
                     const end = Number(el.getAttribute('data-count')), dec = Number(el.getAttribute('data-dec') || 0);
                     if (!motion || !(end > 0)) return;
-                    const t0 = performance.now() + 220, dur = 1100;
+                    const t0 = performance.now() + 420, dur = 1300;
                     const tick = now => { if (!el.isConnected) return; const k = Math.min(1, Math.max(0, (now - t0) / dur)); const v = end * (1 - Math.pow(1 - k, 3)); el.textContent = v.toLocaleString(undefined, { maximumFractionDigits: dec, minimumFractionDigits: dec }); if (k < 1) requestAnimationFrame(tick); };
                     el.textContent = (0).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec });
                     requestAnimationFrame(tick);
@@ -677,6 +713,7 @@
 
             closeWrapped(silent = false) {
                 const W = this._wr;
+                if (W && W.cleanup) { try { W.cleanup(); } catch (e) { /* gone */ } }
                 const el = document.getElementById('wrapped');
                 if (el) el.remove();
                 if (W) document.body.style.overflow = W.prevOverflow || '';
@@ -703,7 +740,7 @@
                 const rows = [['Sessions', String(D.count)],
                     D.teaOnly ? ['Teas', String(D.tea ? D.tea.teas : 0)] : D.grams >= 100 ? ['Coffee', kg] : ['Coffees', String(D.coffees || 0)],
                     D.small && !(D.topCoffees[0] && D.topCoffees[0].count > 1) ? null : [D.teaOnly ? 'Top tea' : 'Top coffee', D.teaOnly ? (D.tea && D.tea.top ? D.tea.top.name : '—') : (D.topCoffees[0] ? D.topCoffees[0].name : '—')],
-                    D.persona ? ['Personality', D.persona.title] : [D.teaOnly ? 'First tea' : 'First cup', this.shortDate(D.first.date)],
+                    D.type && this.WR_TYPES[D.type.id] ? [D.teaOnly ? 'Tea type' : 'Coffee type', this.WR_TYPES[D.type.id].name] : [D.teaOnly ? 'First tea' : 'First cup', this.shortDate(D.first.date)],
                     D.awardCount && D.people.length > 1 ? ['Monthly awards', String(D.awardCount)] : ['Level', D.level ? D.level.name : '—'],
                     D.best ? [D.best.method === 'Espresso' ? 'Best shot' : 'Best cup', `${this.fmtNum(D.best.rating)}★ ${D.best.bean ? (D.best.bean.name || '') : ''}`] : ['Best cup', D.tea && D.tea.best ? `${this.fmtNum(D.tea.best.rating)}★ ${D.tea.best.bean ? (D.tea.best.bean.name || '') : ''}` : '—']].filter(Boolean);
                 let y = 660;
