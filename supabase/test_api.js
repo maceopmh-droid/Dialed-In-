@@ -450,6 +450,30 @@ const before2 = JSON.parse(fx('julian', 'select community_goal();')).yourSession
 push('julian', { type: 'brew', id: 'jg1', beanId: 'b1', user: 'Julian', owner: 'Julian', method: 'Espresso', rating: 4, flavors: 'Cherry', date: new Date().toISOString(), likes: [], comments: [] });
 ok(JSON.parse(fx('julian', 'select community_goal();')).yourSessions === before2 + 1, "a session Julian logs now counts toward this week's goal");
 
+// --- v21.15: the Year in Coffee's numbers for everyone: counts; a name on a country only where you could open that
+// session; the coffee-type numbers without names; nothing kept to Only me
+{
+  const yr = new Date().getFullYear(), now = new Date().toISOString();
+  const bean = (who, owner, id, name) => push(who, { type: 'bean', id, user: owner, owner, roaster: 'CY Roaster', name, origin: 'x', date: now, likes: [], comments: [] });
+  bean('stranger', 'Stranger', 'cyb1', 'CY Yemen'); bean('maceo', 'Maceo', 'cyb2', 'CY Panama');
+  one(`update coffees set learn = '{"origin":{"countries":["YEM"]},"variety":["gesha"],"process":{"base":"natural"}}' where name = 'CY Yemen';
+       update coffees set learn = '{"origin":{"countries":["PAN"]},"variety":["gesha"],"process":{"base":"washed"}}' where name = 'CY Panama';`);
+  const cy = who => JSON.parse(fx(who, `select community_year(${yr});`));
+  const s0 = cy('julian').sessions;
+  push('stranger', { type: 'brew', id: 'cys1', beanId: 'cyb1', user: 'Stranger', owner: 'Stranger', method: 'Espresso', rating: 4, audience: 'only_me', date: now, likes: [], comments: [] });
+  const k1 = cy('julian');
+  ok(k1.sessions === s0 && !k1.world.some(w => w[0] === 'YEM'), "Year in Coffee: a session kept to Only me isn't counted in everyone's year, nor its country");
+  push('maceo', { type: 'brew', id: 'cys2', beanId: 'cyb2', user: 'Maceo', owner: 'Maceo', method: 'Espresso', rating: 5, audience: 'friends', date: now, likes: [], comments: [] });
+  const pj = cy('julian').world.find(w => w[0] === 'PAN'), ps = cy('stranger').world.find(w => w[0] === 'PAN');
+  ok(!!pj && pj[3].some(x => x[0] === 'Maceo'), "Year in Coffee: Maceo's friends-only session from Panama shows his name on Panama to the crew");
+  ok(!!ps && ps[1] >= 1 && !ps[3].some(x => x[0] === 'Maceo'), "...someone who can't open that session sees Panama counted, without his name");
+  ok(cy('julian').varieties.some(v => v[0] === 'gesha') && cy('julian').process.some(p => p[0] === 'washed'), 'Year in Coffee: varieties and processes come from Learn\'s tags on the coffees');
+  const ty = cy('julian').types, keys = ['n', 'tea', 'cafe', 'cof', 'coffees', 'early', 'late', 'methods', 'countries', 'top', 'pairs', 'changes', 'acid', 'body', 'me'];
+  ok(ty.length >= 1 && ty.every(v => Object.keys(v).every(k => keys.includes(k))) && ty.filter(v => v.me).length === 1,
+     "Year in Coffee: the coffee-type numbers carry no name or id, and only the caller's own is marked");
+  ok(/permission denied/.test(as('anon', `select community_year(${yr});`).err || ''), 'Year in Coffee: signed out, no numbers');
+}
+
 // --- v14.5: anyone's profile page, suggested people, help requests, what a report hides, reviewing reports
 const NOW = () => new Date().toISOString();
 const pp = (who, name, extra = '') => { const r = as(who, `select profile_page(${q(name)}${extra});`); return r.err ? { err: r.err } : JSON.parse(r.out); };

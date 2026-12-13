@@ -758,7 +758,9 @@
                 const min = s.isYear ? 10 : 3;
                 let body;
                 if (s.count < min) {
-                    body = `<div class="panel-empty">${s.count} session${s.count === 1 ? '' : 's'} in ${this.esc(s.label)}. The recap fills in at ${min}.</div>`;
+                    // (v21.15: the year's story plays from the first session; its recap numbers still fill in at 10)
+                    const cover0 = isYear && s.count && typeof this.yearCoverHtml === 'function' ? this.yearCoverHtml(user, Number(period.slice(2))) : '';
+                    body = `${cover0}<div class="panel-empty">${s.count} session${s.count === 1 ? '' : 's'} in ${this.esc(s.label)}.${isYear ? '' : ` The recap fills in at ${min}.`}</div>`;
                 } else {
                     const boxes = this.recapNumbers(s).map(([n, cap]) => `<div class="stat-box"><div class="stat-num">${this.esc(n)}</div><div class="stat-cap">${cap}</div></div>`).join('');
                     const lines = this.recapLines(s).map(([label, value]) => `<div class="recap-line"><span>${label}</span><span>${this.esc(value)}</span></div>`).join('');

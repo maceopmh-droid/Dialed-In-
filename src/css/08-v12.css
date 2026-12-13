@@ -497,3 +497,8 @@
         .wheel-svg .w-center { stroke: rgba(var(--hair-rgb), 0.1); }
         :where(html.hx-on) .note-wheel { position: relative; }
 
+        /* v21.15: the Year in Coffee on the home screen (Dec 20 to Jan 7), with a way to hide it */
+        .yic-home { position: relative; margin: 0 0 14px; }
+        .yic-home .yic-cover { margin: 0; padding-right: 52px; }
+        .yic-home-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.22); color: #fff; cursor: pointer; z-index: 1; }
+        .yic-home-x .icon { width: 15px; height: 15px; }

@@ -1417,6 +1417,118 @@ begin
     'unit', unit, 'start', ws, 'end', we, 'yourSessions', mine, 'people', brewing);
 end $$;
 
+-- ---------------------------------------------------------------- v21.15: the Year in Coffee's "all of Dialed In"
+-- Maceo, Dec 12: every Year in Coffee should show "the community's usage and stuff as a whole like was originally
+-- planned" (the first one's crew was everyone; now it's one private group among many people). Counts over everyone's
+-- sessions of that year, never one person's: Only me sessions count for nobody (as in the goals and awards). Coffee
+-- names come only from sessions shared with Everyone; methods, origins and tasting notes are counted from all the rest.
+-- With "me", where the signed-in person stands: their share of the sessions and their place among the people who logged.
+-- Dec 13 (Maceo: a globe of where everyone's coffee came from and who drinks which, the variety tree, "every aspect of
+-- the coffee", and a fun type for everyone): countries, varieties, species, processes and roasts from Learn's tags on
+-- the coffees (counts); for each country, the names of the people who drank it, only from sessions the caller may open
+-- anyway; and for each person who logged, the few numbers their coffee type comes from, with no name or id attached
+-- (the phone sorts them into types to say how many of each there are; "me" marks the caller's own).
+create or replace function community_year(yr int default null, tz text default 'America/Chicago') returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  y int := coalesce(yr, extract(year from now() at time zone tz)::int);
+  a timestamptz := make_timestamptz(y, 1, 1, 0, 0, 0, tz);
+  b timestamptz := make_timestamptz(y + 1, 1, 1, 0, 0, 0, tz);
+  me_id uuid := me(); r jsonb;
+  close_ids uuid[] := private.my_close_ids(); follow_ids uuid[] := private.my_following_ids(); blocked uuid[] := private.my_blocked_ids();
+begin
+  if me_id is null then raise exception 'Sign in and claim your name first.' using errcode = '28000'; end if;
+  with s as (
+    select s.id, s.owner_id, s.method, s.dose, s.yield, s.time_s, s.rating, s.audience, s.extras, s.flavor_notes,
+           s.brewed_at at time zone tz as lt, coalesce(k.kind, 'coffee') as kind, k.origin, k.name as cname,
+           coalesce(nullif(btrim(ro.name), ''), nullif(btrim(k.roaster_text), '')) as roaster,
+           s.coffee_id, s.brewed_at, nullif(btrim(coalesce(s.grind, '')), '') as grind, s.taste, coalesce(s.tasted, '{}') as tasted,
+           case when coalesce(k.kind, 'coffee') = 'coffee' then k.learn end as learn, lower(btrim(coalesce(k.roast, ''))) as roast,
+           -- may the caller open this session? the same rule as the sessions_read policy (schema.sql), and not reported or hidden
+           (s.owner_id = me_id or (not (s.owner_id = any(blocked)) and not internal.unseen('session', s.id) and (
+                (s.audience = 'friends' and s.owner_id = any(close_ids))
+             or (s.audience = 'everyone' and (s.owner_id = any(close_ids) or s.owner_id = any(follow_ids) or not private.is_private_profile(s.owner_id)))))) as seen,
+           coalesce(p.legacy_name, p.display_name) as who, p.color
+      from sessions s join profiles p on p.id = s.owner_id and p.auth_id is not null
+      left join coffees k on k.id = s.coffee_id left join roasters ro on ro.id = k.roaster_id
+     where s.deleted_at is null and s.audience <> 'only_me' and s.brewed_at >= a and s.brewed_at < b),
+  per as (select owner_id, count(*) n from s group by owner_id),
+  ranked as (select owner_id, n, rank() over (order by n desc) rk from per),
+  orig as (select initcap(btrim(o)) o, count(*) n from s, regexp_split_to_table(coalesce(s.origin, ''), '\s*[,/&+]\s*') o
+            where s.kind = 'coffee' and btrim(o) <> '' group by 1),
+  notes as (select initcap(lower(btrim(n))) n, count(*) c from s, lateral (
+              select jsonb_object_keys(s.flavor_notes) n where jsonb_typeof(s.flavor_notes) = 'object'
+              union select regexp_split_to_table(coalesce(s.extras->>'flavors', ''), '\s*,\s*') where jsonb_typeof(s.flavor_notes) is distinct from 'object') f
+            where btrim(n) <> '' group by 1),
+  cof as (select roaster, cname, count(*) n, count(distinct owner_id) people from s
+           where s.audience = 'everyone' and s.kind = 'coffee' and coalesce(btrim(cname), '') <> '' group by roaster, cname),
+  ctry as (select s.*, c from s, jsonb_array_elements_text(coalesce(s.learn->'origin'->'countries', '[]')) c),
+  world as (select c, count(*) n, count(distinct owner_id) people from ctry group by c),
+  drinkers as (select c, who, max(color) color, count(*) n from ctry where seen group by c, who),
+  vari as (select v, count(*) n, count(distinct owner_id) people from s, jsonb_array_elements_text(coalesce(s.learn->'variety', '[]')) v group by v),
+  -- the few numbers a coffee type comes from (the phone's wrappedTypeVector counts them the same way)
+  slid as (select owner_id,
+             avg(internal.try_num(taste->>'acidity')) filter (where internal.try_num(taste->>'acidity') between 1 and 10 and ('acidity' = any(tasted) or (cardinality(tasted) = 0 and internal.try_num(taste->>'acidity') <> 5))) acid,
+             avg(internal.try_num(taste->>'body')) filter (where internal.try_num(taste->>'body') between 1 and 10 and ('body' = any(tasted) or (cardinality(tasted) = 0 and internal.try_num(taste->>'body') <> 5))) body
+           from s where kind = 'coffee' and coalesce(method, '') <> 'Café' group by owner_id),
+  turns as (select owner_id, grind, lag(grind) over (partition by owner_id, coffee_id order by brewed_at, id) prev
+            from s where kind = 'coffee' and coalesce(method, '') <> 'Café' and coffee_id is not null),
+  tink as (select owner_id, count(*) filter (where grind is not null and prev is not null) pairs,
+                  count(*) filter (where grind is not null and prev is not null and grind <> prev) changes from turns group by owner_id),
+  topc as (select owner_id, max(n) top from (select owner_id, coffee_id, count(*) n from s where kind = 'coffee' and coalesce(method, '') <> 'Café' group by 1, 2) t group by 1),
+  pc as (select owner_id, count(distinct c) countries from ctry group by 1),
+  tv as (select s.owner_id, count(*) n,
+                count(*) filter (where kind = 'tea') tea, count(*) filter (where method = 'Café') cafe,
+                count(*) filter (where kind = 'coffee' and coalesce(method, '') <> 'Café') cof,
+                count(distinct coalesce(coffee_id::text, '')) filter (where kind = 'coffee' and coalesce(method, '') <> 'Café') coffees,
+                count(*) filter (where extract(hour from lt) >= 4 and extract(hour from lt) < 8) early,
+                count(*) filter (where extract(hour from lt) >= 18 or extract(hour from lt) < 4) late,
+                count(distinct lower(method)) filter (where kind = 'coffee' and coalesce(method, '') not in ('', 'Café')) methods
+           from s group by s.owner_id)
+  select jsonb_build_object(
+    'year', y,
+    'sessions', (select count(*) from s),
+    'people', (select count(*) from per),
+    'members', (select count(*) from profiles where auth_id is not null and coalesce(joined_at, created_at) < b),
+    'joined', (select count(*) from profiles where auth_id is not null and coalesce(joined_at, created_at) >= a and coalesce(joined_at, created_at) < b),
+    'days', (select count(distinct lt::date) from s),
+    'grams', (select coalesce(round(sum(coalesce(dose, 0))), 0) from s where kind = 'coffee' and coalesce(method, '') <> 'Café'),
+    'shots', (select count(*) from s where kind = 'coffee' and method ~* 'espresso'),
+    'tea', (select count(*) from s where kind = 'tea'),
+    'cafe', (select count(*) from s where method = 'Café'),
+    'coffees', (select count(distinct lower(coalesce(roaster, '') || '|' || coalesce(cname, ''))) from s where kind = 'coffee'),
+    'roasters', (select count(distinct lower(roaster)) from s where kind = 'coffee' and roaster is not null),
+    'origins', (select count(*) from orig),
+    'originList', (select coalesce(jsonb_agg(jsonb_build_array(o, n) order by n desc, o), '[]') from (select * from orig order by n desc, o limit 10) t),
+    'methods', (select coalesce(jsonb_agg(jsonb_build_array(m, n) order by n desc, m), '[]') from (select method m, count(*) n from s where coalesce(method, '') <> '' group by method) t),
+    'months', (select jsonb_agg((select count(*) from s where extract(month from lt) = i) order by i) from generate_series(1, 12) i),
+    'hour', (select extract(hour from lt)::int from s group by 1 order by count(*) desc, 1 limit 1),
+    'rated', (select count(*) from s where coalesce(rating, 0) > 0),
+    'avg', (select round(avg(rating), 2) from s where coalesce(rating, 0) > 0),
+    'fives', (select count(*) from s where rating >= 5),
+    'likes', (select count(*) from likes l join s on s.id = l.session_id where l.user_id <> s.owner_id),
+    'comments', (select count(*) from comments c join s on s.id = c.session_id where c.deleted_at is null),
+    'notes', (select coalesce(jsonb_agg(jsonb_build_array(n, c) order by c desc, n), '[]') from (select * from notes order by c desc, n limit 8) t),
+    'coffee', (select jsonb_build_object('roaster', roaster, 'name', cname, 'n', n, 'people', people) from cof order by people desc, n desc, cname limit 1),
+    'world', (select coalesce(jsonb_agg(jsonb_build_array(w.c, w.n, w.people,
+                (select coalesce(jsonb_agg(jsonb_build_array(d.who, d.color) order by d.n desc, d.who), '[]') from (select * from drinkers d where d.c = w.c order by n desc, who limit 4) d))
+              order by w.n desc, w.c), '[]') from world w),
+    'varieties', (select coalesce(jsonb_agg(jsonb_build_array(v, n, people) order by n desc, v), '[]') from vari),
+    'species', (select coalesce(jsonb_agg(jsonb_build_array(sp, n) order by n desc, sp), '[]') from (select coalesce(learn->>'species', 'arabica') sp, count(*) n from s where learn is not null group by 1) t),
+    'process', (select coalesce(jsonb_agg(jsonb_build_array(pr, n) order by n desc, pr), '[]') from (select learn->'process'->>'base' pr, count(*) n from s where learn->'process'->>'base' is not null group by 1) t),
+    'layers', (select coalesce(jsonb_agg(jsonb_build_array(l, n) order by n desc, l), '[]') from (select l, count(*) n from s, jsonb_array_elements_text(coalesce(s.learn->'process'->'layers', '[]')) l group by 1) t),
+    'roasts', (select coalesce(jsonb_agg(jsonb_build_array(roast, n) order by n desc, roast), '[]') from (select roast, count(*) n from s where kind = 'coffee' and roast <> '' group by 1 order by 2 desc limit 24) t),
+    'types', (select coalesce(jsonb_agg(jsonb_build_object('n', tv.n, 'tea', tv.tea, 'cafe', tv.cafe, 'cof', tv.cof, 'coffees', tv.coffees, 'early', tv.early, 'late', tv.late,
+                'methods', tv.methods, 'countries', coalesce(pc.countries, 0), 'top', coalesce(topc.top, 0), 'pairs', coalesce(tink.pairs, 0), 'changes', coalesce(tink.changes, 0),
+                'acid', round(slid.acid, 2), 'body', round(slid.body, 2), 'me', tv.owner_id = me_id) order by tv.n desc), '[]')
+              from tv left join pc using (owner_id) left join topc using (owner_id) left join tink using (owner_id) left join slid using (owner_id)),
+    'me', jsonb_build_object('sessions', coalesce((select n from per where owner_id = me_id), 0),
+                             'rank', (select rk from ranked where owner_id = me_id),
+                             'joined', (select coalesce(joined_at, created_at) from profiles where id = me_id)))
+  into r;
+  return r;
+end $$;
+
 -- ---------------------------------------------------------------- v14.5: profiles, suggestions, help requests
 -- Someone's profile, for anyone you can find (outside your circle too): their card and the sessions of theirs you
 -- may see (the row rules decide: what they share with Everyone, unless their profile is private and you don't
@@ -2845,7 +2957,7 @@ revoke execute on function pull_events(), push_event(jsonb), claim_name(text), c
   push_key(), push_ready(), save_push(jsonb), remove_push(text),
   follow(text), unfollow(text), answer_follow(text, boolean), block(text), unblock(text), my_people(), find_people(text),
   create_group(text, boolean), join_group(text), leave_group(uuid), new_invite(uuid), remove_member(uuid, text), set_member_role(uuid, text, text), my_groups(), find_groups(text),
-  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), data_version(),
+  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), community_year(int, text), data_version(),
   coffee_catalog(text, int), set_avatar(text), faces(jsonb), set_crema(int), report_bug(text, jsonb), review_bugs(int), close_bug(uuid, boolean), my_notification_prefs(), set_notification_pref(text, boolean),
   my_shots(int), post_shot(uuid), shot_later(uuid), dismiss_shot(uuid), shot_for_session(text), learn_community(jsonb), learn_overview(), my_frozen_awards(), freeze_awards(text, text, jsonb), set_name(text) from public, anon;
 grant execute on function pull_events(), push_event(jsonb), claim_name(text), create_profile(text, text), my_profile(), set_private(boolean), community_feed(timestamptz, int, text, text, uuid), discover_feed(timestamptz, int, int, text, text, boolean), coffee_community(text, text, timestamptz, int), monthly_highlights(date), report_item(text, text, text),
@@ -2853,7 +2965,7 @@ grant execute on function pull_events(), push_event(jsonb), claim_name(text), cr
   push_key(), push_ready(), save_push(jsonb), remove_push(text),
   follow(text), unfollow(text), answer_follow(text, boolean), block(text), unblock(text), my_people(), find_people(text),
   create_group(text, boolean), join_group(text), leave_group(uuid), new_invite(uuid), remove_member(uuid, text), set_member_role(uuid, text, text), my_groups(), find_groups(text),
-  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), data_version(),
+  my_notifications(int), mark_notifications_read(bigint), report(text, uuid, text), export_my_data(), delete_account(text), community_goal(text), community_year(int, text), data_version(),
   coffee_catalog(text, int), set_avatar(text), faces(jsonb), set_crema(int), report_bug(text, jsonb), review_bugs(int), close_bug(uuid, boolean), my_notification_prefs(), set_notification_pref(text, boolean),
   my_shots(int), post_shot(uuid), shot_later(uuid), dismiss_shot(uuid), shot_for_session(text), learn_community(jsonb), learn_overview(), my_frozen_awards(), freeze_awards(text, text, jsonb), set_name(text) to authenticated;
 revoke execute on all functions in schema internal from public, anon;

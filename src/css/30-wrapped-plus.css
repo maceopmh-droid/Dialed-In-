@@ -1,0 +1,130 @@
+        /* ===================== v21.15: the Year in Coffee, part two =====================
+           Color fields behind the story that blend from slide to slide (registered colors, so they animate), slides
+           that hand over to each other, words that rise from behind a line, the globe, the tree, the coffee in detail
+           and the coffee-type card. Everything still works where a browser can't animate a color: it just changes. */
+        @property --b0 { syntax: '<color>'; inherits: true; initial-value: #1B120D; }
+        @property --b1 { syntax: '<color>'; inherits: true; initial-value: #4E2E1D; }
+        @property --b2 { syntax: '<color>'; inherits: true; initial-value: #2E1C13; }
+        @property --b3 { syntax: '<color>'; inherits: true; initial-value: #2E1C13; }
+        @property --ink { syntax: '<color>'; inherits: true; initial-value: #F3E3CF; }
+        #wrapped { background: var(--b0); color: var(--ink); transition: --b0 1100ms cubic-bezier(0.4, 0, 0.2, 1), --b1 1100ms cubic-bezier(0.4, 0, 0.2, 1), --b2 1300ms cubic-bezier(0.4, 0, 0.2, 1), --b3 1300ms cubic-bezier(0.4, 0, 0.2, 1), --ink 700ms ease; }
+        .wr-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; background: var(--b0); }
+        .wr-bg i { position: absolute; width: 130vmax; height: 130vmax; border-radius: 50%; will-change: transform; }
+        .wr-bg i:nth-child(1) { left: -55vmax; top: -62vmax; background: radial-gradient(closest-side, var(--b1), transparent); animation: wr-drift1 24s ease-in-out infinite alternate; }
+        .wr-bg i:nth-child(2) { right: -60vmax; bottom: -66vmax; background: radial-gradient(closest-side, var(--b3), transparent); animation: wr-drift2 28s ease-in-out infinite alternate; }
+        .wr-bg i:nth-child(3) { left: -40vmax; bottom: -80vmax; width: 110vmax; height: 110vmax; background: radial-gradient(closest-side, var(--b2), transparent); opacity: 0.9; animation: wr-drift3 32s ease-in-out infinite alternate; }
+        .wr-bg::after { content: ''; position: absolute; inset: 0; opacity: 0.08; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        @keyframes wr-drift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(14vmax, 10vmax) scale(1.12); } }
+        @keyframes wr-drift2 { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(-12vmax, -14vmax) scale(0.95); } }
+        @keyframes wr-drift3 { from { transform: translate(0, 0); } to { transform: translate(18vmax, -8vmax); } }
+        #wrapped .wr-bars, #wrapped .wr-top { z-index: 6; }
+        #wrapped .wr-stage { z-index: 2; }
+        /* the slides themselves are clear: the color is the field behind them */
+        #wrapped .wr-slide { background: none !important; color: inherit; }
+        #wrapped.wr-light .wr-chip { background: rgba(43, 26, 17, 0.1); }
+        #wrapped.wr-light .wr-bar-row .track { background: rgba(43, 26, 17, 0.1); }
+        /* one slide hands over to the next: the old one lifts away and blurs, the new one's lines rise in */
+        #wrapped .wr-slide.wr-leave { animation: wr-leave 420ms cubic-bezier(0.4, 0, 0.2, 1) forwards; pointer-events: none; }
+        #wrapped .wr-slide.wr-leave.back { animation-name: wr-leave-back; }
+        @keyframes wr-leave { to { opacity: 0; transform: translateY(-22px) scale(0.97); filter: blur(8px); } }
+        @keyframes wr-leave-back { to { opacity: 0; transform: translateY(22px) scale(0.97); filter: blur(8px); } }
+        #wrapped .wr-in { animation: wr-rise2 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--d, 0) * 95ms + 300ms); }
+        @keyframes wr-rise2 { from { opacity: 0; transform: translateY(26px); filter: blur(10px); } 60% { filter: blur(0); } to { opacity: 1; transform: none; filter: none; } }
+        #wrapped .wr-cover-year { white-space: nowrap; }
+        .wr-w { display: inline-block; overflow: hidden; vertical-align: bottom; padding-bottom: 0.06em; margin-bottom: -0.06em; }
+        .wr-w > span { display: inline-block; animation: wr-word 1000ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--w, 0) * 90ms + 420ms); }
+        @keyframes wr-word { from { transform: translateY(105%) rotate(4deg); opacity: 0; } to { transform: none; opacity: 1; } }
+        #wrapped .wr-ring { animation: wr-spin 60s linear infinite; }
+        @keyframes wr-spin { to { transform: rotate(360deg); } }
+        #wrapped .wr-photo { animation: wr-kb 11s cubic-bezier(0.2, 0.6, 0.3, 1) both; }
+        @keyframes wr-kb { from { transform: scale(1.14); } to { transform: scale(1); } }
+        #wrapped .wr-summary > div { animation: wr-rise2 800ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+        #wrapped .wr-summary > div:nth-child(1) { animation-delay: 420ms; } #wrapped .wr-summary > div:nth-child(2) { animation-delay: 500ms; }
+        #wrapped .wr-summary > div:nth-child(3) { animation-delay: 580ms; } #wrapped .wr-summary > div:nth-child(4) { animation-delay: 660ms; }
+        #wrapped .wr-summary > div:nth-child(5) { animation-delay: 740ms; } #wrapped .wr-summary > div:nth-child(6) { animation-delay: 820ms; }
+        #wrapped .wr-chip.wr-in { animation-name: wr-chip; animation-duration: 700ms; }
+        @keyframes wr-chip { 0% { opacity: 0; transform: translateY(10px) scale(0.86); } 70% { opacity: 1; transform: scale(1.04); } 100% { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            #wrapped, .wr-bg i, #wrapped .wr-in, .wr-w > span, #wrapped .wr-slide.wr-leave, #wrapped .wr-ring, #wrapped .wr-photo, .wr-card, .wr-card-sheen { animation: none !important; transition: none !important; }
+        }
+
+        /* the globe */
+        .wr-gwrap { position: relative; width: min(330px, 84vw, 42vh); aspect-ratio: 1; margin: 10px auto 2px; }
+        .wr-globe { width: 100%; height: 100%; display: block; }
+        .wr-gchip { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 7px; padding: 6px 10px 6px 12px; border-radius: 999px; white-space: nowrap; pointer-events: none;
+            background: rgba(8, 16, 26, 0.62); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+            font-size: 0.82rem; font-weight: 800; color: #fff; opacity: 0; margin: -44px 0 0 0; translate: -50% 0; transition: opacity 260ms ease; will-change: transform; }
+        .wr-gchip.on { opacity: 1; }
+        .wr-gchip .n { opacity: 0.7; font-variant-numeric: tabular-nums; }
+        .wr-gchip .fc, .wr-grow .fc { display: inline-flex; }
+        .wr-gchip .fc b, .wr-grow .fc b { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 0.62rem; color: #fff; margin-left: -5px; box-shadow: 0 0 0 2px rgba(8, 16, 26, 0.8); }
+        .wr-gchip .fc b:first-child, .wr-grow .fc b:first-child { margin-left: 0; }
+        .wr-gchip em { font-style: normal; font-size: 0.7rem; opacity: 0.75; margin-left: 4px; }
+        .wr-gnum { text-align: center; font-size: 1.5rem; font-weight: 850; letter-spacing: -0.02em; }
+        .wr-gnum b { font-size: 2.7rem; font-weight: 900; letter-spacing: -0.05em; font-variant-numeric: tabular-nums; }
+        .wr-gnum span { display: block; font-size: 0.92rem; font-weight: 700; opacity: 0.7; letter-spacing: 0; }
+        .wr-chips-c { justify-content: center; margin-top: 12px; }
+        .wr-grows { display: grid; gap: 8px; margin-top: 14px; }
+        .wr-grow { display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.1); font-weight: 800; }
+        .wr-grow .n { opacity: 0.7; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+
+        /* the tree */
+        /* (the reveal only clips while it grows; after, nothing is cut, so the glows at the edges stay whole) */
+        .wr-tree { width: 100%; height: min(46vh, 380px); margin: 6px 0 0; animation: wr-tree 1600ms cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: 250ms; }
+        .wr-tree svg { width: 100%; height: 100%; display: block; overflow: visible; }
+        @keyframes wr-tree { from { clip-path: circle(0% at 50% 100%); transform: scale(0.94) translateY(12px); opacity: 0.4; } to { clip-path: circle(150% at 50% 100%); transform: none; opacity: 1; } }
+        .wr-tm { animation: wr-pop 700ms cubic-bezier(0.2, 0.9, 0.3, 1.25) both; animation-delay: calc(var(--d, 0) * 110ms + 1500ms); transform-box: fill-box; transform-origin: center; }
+        .wr-tm .h { fill: rgba(255, 214, 110, 0.28); animation: wr-glow 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+        .wr-tm .c { fill: #FFD66E; stroke: #fff; stroke-width: 8; }
+        .wr-tm text { fill: #FFF6DE; font-weight: 800; paint-order: stroke; stroke: rgba(12, 20, 11, 0.85); stroke-width: 14px; stroke-linejoin: round; }
+        @keyframes wr-glow { 0%, 100% { transform: scale(0.85); opacity: 0.6; } 50% { transform: scale(1.15); opacity: 1; } }
+
+        /* the coffee in detail */
+        .wr-cup { font-size: 1.18rem; font-weight: 650; line-height: 1.35; margin-top: 12px; }
+        .wr-cup b { font-weight: 850; display: block; font-size: 1.6rem; letter-spacing: -0.02em; line-height: 1.15; margin-top: 4px; }
+        .wr-dnas { display: grid; gap: 18px; margin-top: 24px; }
+        .wr-dna-l { font-size: 0.86rem; font-weight: 800; opacity: 0.7; margin-bottom: 7px; }
+        .wr-dna-bar { display: flex; gap: 3px; height: 22px; border-radius: 999px; overflow: hidden; }
+        .wr-dna-bar i { display: block; height: 100%; transform-origin: left; animation: wr-grow 800ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--d, 0) * 95ms + var(--s, 0) * 140ms + 520ms); }
+        .wr-dna-k { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: 0.86rem; font-weight: 750; }
+        .wr-dna-k span { display: inline-flex; align-items: center; gap: 6px; }
+        .wr-dna-k i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+        .wr-dna-k em { font-style: normal; opacity: 0.6; }
+
+        /* the coffee-type card: tilts up into place, a light passes over it */
+        .wr-card { position: relative; margin: 16px 0 0; padding: 18px 20px 20px; border-radius: 28px; overflow: hidden; color: #fff; text-align: center;
+            background: linear-gradient(150deg, var(--tc3), var(--tc) 52%, var(--tc2)); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35), inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+            transform-origin: 50% 100%; animation: wr-card 1300ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 380ms; }
+        @keyframes wr-card { from { opacity: 0; transform: perspective(900px) rotateX(28deg) translateY(60px) scale(0.9); } to { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0) scale(1); } }
+        .wr-card-sheen { position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.34) 50%, transparent 60%); animation: wr-sheen 3.6s cubic-bezier(0.45, 0, 0.2, 1) infinite; animation-delay: 1400ms; pointer-events: none; transform: translateX(-60%); }
+        @keyframes wr-sheen { 0% { transform: translateX(-60%); } 45%, 100% { transform: translateX(60%); } }
+        .wr-card > :not(.wr-card-sheen) { position: relative; }
+        .wr-card-top { display: flex; justify-content: space-between; font-size: 0.74rem; font-weight: 800; opacity: 0.82; }
+        .wr-card-em { width: 96px; height: 96px; margin: 14px auto 10px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.2); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.07), 0 0 50px rgba(255, 255, 255, 0.25);
+            animation: wr-pop 900ms cubic-bezier(0.2, 0.9, 0.3, 1.3) both; animation-delay: 900ms; }
+        .wr-card-em .icon { width: 50px; height: 50px; }
+        .wr-type-name { font-size: clamp(2rem, 9.6vw, 2.7rem); font-weight: 900; letter-spacing: -0.04em; line-height: 1; }
+        .wr-card-line { font-size: 1rem; font-weight: 700; opacity: 0.9; margin-top: 8px; animation: wr-rise2 800ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 1250ms; }
+        .wr-card-also { font-size: 0.84rem; font-weight: 750; opacity: 0.78; margin-top: 4px; animation: wr-rise2 800ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 1350ms; }
+        .wr-card-why { display: grid; gap: 7px; margin-top: 16px; }
+        .wr-card-why span { padding: 9px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); font-size: 0.92rem; font-weight: 800; animation: wr-rise2 800ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--d, 0) * 120ms + 1500ms); }
+        .wr-card-rare { margin-top: 14px; font-size: 0.82rem; font-weight: 800; opacity: 0.85; animation: wr-rise2 800ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: 1950ms; }
+        .wr-share1 { justify-content: center; margin-top: 14px; }
+        .wr-share1 button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: 0 0 auto; min-width: 140px; padding-left: 22px; padding-right: 22px; }
+        .wr-share1 .icon { width: 17px; height: 17px; }
+
+        /* the crew's types, and everyone's mix */
+        .wr-cts { display: grid; gap: 10px; margin-top: 18px; }
+        .wr-ct { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px; background: rgba(255, 255, 255, 0.14); }
+        .wr-ct > b { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 0.86rem; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
+        .wr-ct .nm { font-weight: 850; font-size: 1.05rem; }
+        .wr-ct .ty { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--tc); font-size: 0.82rem; font-weight: 850; color: #fff; }
+        .wr-ct .ty .icon { width: 15px; height: 15px; }
+        .wr-tmixes { display: grid; gap: 12px; margin-top: 20px; }
+        .wr-tmix { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; font-weight: 800; }
+        .wr-tmix .icon { width: 18px; height: 18px; color: var(--tc); }
+        .wr-tmix .n { font-variant-numeric: tabular-nums; opacity: 0.8; }
+        .wr-tmix em { font-style: normal; font-size: 0.72rem; padding: 2px 7px; border-radius: 999px; background: var(--tc); color: #fff; margin-left: 4px; vertical-align: 2px; }
+        .wr-tmix .track { grid-column: 1 / -1; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+        .wr-tmix .fill { display: block; height: 100%; border-radius: 999px; background: var(--tc); transform-origin: left; animation: wr-grow 900ms cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--d, 0) * 110ms + 600ms); }
+        .wr-tmix.me .nm { color: inherit; }
