@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<!-- Dialed In v21.15 -->
+<!-- Dialed In v21.16 -->
 <html lang="en">
 <head>
     <link rel="apple-touch-icon" href="icon.png">
-    <meta name="dialed-in-version" content="21.15">
+    <meta name="dialed-in-version" content="21.16">
     <meta charset="UTF-8">
     <meta name="theme-color" content="#F3EEE4">
     <script id="theme-boot">
@@ -2991,7 +2991,7 @@
         .wheel-svg .w-center { stroke: rgba(var(--hair-rgb), 0.1); }
         :where(html.hx-on) .note-wheel { position: relative; }
 
-        /* v21.15: the Year in Coffee on the home screen (Dec 20 to Jan 7), with a way to hide it */
+        /* v21.15: the Year in Coffee on the home screen (Dec 13 to Jan 7), with a way to hide it */
         .yic-home { position: relative; margin: 0 0 14px; }
         .yic-home .yic-cover { margin: 0; padding-right: 52px; }
         .yic-home-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.22); color: #fff; cursor: pointer; z-index: 1; }
@@ -6760,7 +6760,7 @@ try { if (window.DIBlob) window.DIBlob.mount(document.querySelector('#boot-scree
                 </div>
             </div>
 
-            <div class="app-version">Dialed In · v21.15</div>
+            <div class="app-version">Dialed In · v21.16</div>
         </div>
     </div>
 
@@ -18359,7 +18359,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     months.add(`m:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
                     years.add(`y:${d.getFullYear()}`);
                 });
-                // v12.0: this month and this year are always listed (locked until they're over; the year opens Dec 20)
+                // v12.0: this month and this year are always listed (locked until they're over; the year opens on WR_OPEN_DAY of December)
                 if (months.size) {
                     const now = new Date();
                     months.add(`m:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
@@ -18373,18 +18373,21 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 return this.monthLocked(String(p).slice(2));
             },
 
+            // v21.16 (Maceo, Dec 13: "Make the recap go live asap"): the Year in Coffee opens on Dec 13 (it was Dec 20), so
+            // the recap, the New dot on Profile and the home card all start then
+            WR_OPEN_DAY: 13,
             periodUnlockDate(p) {
-                if (String(p).startsWith('y:')) return new Date(Number(String(p).slice(2)), 11, 20);
+                if (String(p).startsWith('y:')) return new Date(Number(String(p).slice(2)), 11, this.WR_OPEN_DAY);
                 const [y, m] = String(p).slice(2).split('-').map(Number);
                 return new Date(y, m, 1);
             },
 
-            // the recap that just came out and you haven't looked at yet: last month's on the 1st-3rd, the year's on Dec 20-23
+            // the recap that just came out and you haven't looked at yet: last month's on the 1st-3rd, the year's for its first 4 days
             freshRecap(user = this.user) {
                 if (!user) return null;
                 const now = new Date();
                 let p = null;
-                if (now.getMonth() === 11 && now.getDate() >= 20 && now.getDate() <= 23) p = `y:${now.getFullYear()}`;
+                if (now.getMonth() === 11 && now.getDate() >= this.WR_OPEN_DAY && now.getDate() <= this.WR_OPEN_DAY + 3) p = `y:${now.getFullYear()}`;
                 else if (now.getDate() <= 3) { const d = new Date(now.getFullYear(), now.getMonth() - 1, 1); p = `m:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
                 if (!p || this.periodLocked(p)) return null;
                 const [a, b] = this.periodRange(p);
@@ -18697,7 +18700,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     const [start, end] = this.periodRange(p);
                     return this.brewsOf(user).filter(b => { const t = this.toTime(b.date); return t >= start && t < end; }).length;
                 };
-                // open on the most recent finished month with a real recap; this month (and the year, until Dec 20) stay locked
+                // open on the most recent finished month with a real recap; this month (and the year, until Dec 13) stay locked
                 const open = periods.filter(p => !this.periodLocked(p));
                 const fallback = open.find(p => p.startsWith('m:') && countIn(p) >= 3) || open.find(p => p.startsWith('m:')) || periods[0];
                 const period = this.recapPeriod && periods.includes(this.recapPeriod) ? this.recapPeriod : fallback;
@@ -18715,7 +18718,7 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                     const days = this.daysUntil(unlock);
                     const ghosts = [1, 2, 3, 4].map(() => '<div class="stat-box"><div class="stat-num">0</div><div class="stat-cap">&nbsp;</div></div>').join('');
                     const sub = isYear
-                        ? `${user === this.user ? 'Your' : `${this.esc(user)}'s`} whole ${this.esc(period.slice(2))} in coffee, told in stories. It opens on Dec 20.`
+                        ? `${user === this.user ? 'Your' : `${this.esc(user)}'s`} whole ${this.esc(period.slice(2))} in coffee, told in stories. It opens on Dec ${this.WR_OPEN_DAY}.`
                         : `${user === this.user ? 'Your' : `${this.esc(user)}'s`} ${this.esc(this.monthName(period.slice(2), false))} recap opens when the month is over.`;
                     return `<section class="profile-card" id="recap-card"><h4 class="section-label">Recap</h4>${head}
                         <div class="recap-locked">
@@ -18764,11 +18767,11 @@ decaf|Decaf|decaf;decaffeinated;decaffeinato;descafeinado`;
                 </button>`;
             },
 
-            // v21.15: from Dec 20 to Jan 7 a card at the top of Coffees › Mine plays the year, for everyone signed in
+            // v21.15: from the day the year opens (WR_OPEN_DAY, Dec 13) to Jan 7 a card at the top of Coffees › Mine plays the year, for everyone signed in
             // (until they close it). Before, the year only showed in Profile › Recaps, and only from 10 sessions.
             yicHomeYear() {
                 const now = new Date();
-                if (now.getMonth() === 11 && now.getDate() >= 20) return now.getFullYear();
+                if (now.getMonth() === 11 && now.getDate() >= this.WR_OPEN_DAY) return now.getFullYear();
                 if (now.getMonth() === 0 && now.getDate() <= 7) return now.getFullYear() - 1;
                 return null;
             },

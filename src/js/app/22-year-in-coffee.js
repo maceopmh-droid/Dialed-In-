@@ -8,11 +8,11 @@
                 </button>`;
             },
 
-            // v21.15: from Dec 20 to Jan 7 a card at the top of Coffees › Mine plays the year, for everyone signed in
+            // v21.15: from the day the year opens (WR_OPEN_DAY, Dec 13) to Jan 7 a card at the top of Coffees › Mine plays the year, for everyone signed in
             // (until they close it). Before, the year only showed in Profile › Recaps, and only from 10 sessions.
             yicHomeYear() {
                 const now = new Date();
-                if (now.getMonth() === 11 && now.getDate() >= 20) return now.getFullYear();
+                if (now.getMonth() === 11 && now.getDate() >= this.WR_OPEN_DAY) return now.getFullYear();
                 if (now.getMonth() === 0 && now.getDate() <= 7) return now.getFullYear() - 1;
                 return null;
             },

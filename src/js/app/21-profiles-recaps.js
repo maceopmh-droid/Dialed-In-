@@ -384,7 +384,7 @@
                     months.add(`m:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
                     years.add(`y:${d.getFullYear()}`);
                 });
-                // v12.0: this month and this year are always listed (locked until they're over; the year opens Dec 20)
+                // v12.0: this month and this year are always listed (locked until they're over; the year opens on WR_OPEN_DAY of December)
                 if (months.size) {
                     const now = new Date();
                     months.add(`m:${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`);
@@ -398,18 +398,21 @@
                 return this.monthLocked(String(p).slice(2));
             },
 
+            // v21.16 (Maceo, Dec 13: "Make the recap go live asap"): the Year in Coffee opens on Dec 13 (it was Dec 20), so
+            // the recap, the New dot on Profile and the home card all start then
+            WR_OPEN_DAY: 13,
             periodUnlockDate(p) {
-                if (String(p).startsWith('y:')) return new Date(Number(String(p).slice(2)), 11, 20);
+                if (String(p).startsWith('y:')) return new Date(Number(String(p).slice(2)), 11, this.WR_OPEN_DAY);
                 const [y, m] = String(p).slice(2).split('-').map(Number);
                 return new Date(y, m, 1);
             },
 
-            // the recap that just came out and you haven't looked at yet: last month's on the 1st-3rd, the year's on Dec 20-23
+            // the recap that just came out and you haven't looked at yet: last month's on the 1st-3rd, the year's for its first 4 days
             freshRecap(user = this.user) {
                 if (!user) return null;
                 const now = new Date();
                 let p = null;
-                if (now.getMonth() === 11 && now.getDate() >= 20 && now.getDate() <= 23) p = `y:${now.getFullYear()}`;
+                if (now.getMonth() === 11 && now.getDate() >= this.WR_OPEN_DAY && now.getDate() <= this.WR_OPEN_DAY + 3) p = `y:${now.getFullYear()}`;
                 else if (now.getDate() <= 3) { const d = new Date(now.getFullYear(), now.getMonth() - 1, 1); p = `m:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; }
                 if (!p || this.periodLocked(p)) return null;
                 const [a, b] = this.periodRange(p);
@@ -722,7 +725,7 @@
                     const [start, end] = this.periodRange(p);
                     return this.brewsOf(user).filter(b => { const t = this.toTime(b.date); return t >= start && t < end; }).length;
                 };
-                // open on the most recent finished month with a real recap; this month (and the year, until Dec 20) stay locked
+                // open on the most recent finished month with a real recap; this month (and the year, until Dec 13) stay locked
                 const open = periods.filter(p => !this.periodLocked(p));
                 const fallback = open.find(p => p.startsWith('m:') && countIn(p) >= 3) || open.find(p => p.startsWith('m:')) || periods[0];
                 const period = this.recapPeriod && periods.includes(this.recapPeriod) ? this.recapPeriod : fallback;
@@ -740,7 +743,7 @@
                     const days = this.daysUntil(unlock);
                     const ghosts = [1, 2, 3, 4].map(() => '<div class="stat-box"><div class="stat-num">0</div><div class="stat-cap">&nbsp;</div></div>').join('');
                     const sub = isYear
-                        ? `${user === this.user ? 'Your' : `${this.esc(user)}'s`} whole ${this.esc(period.slice(2))} in coffee, told in stories. It opens on Dec 20.`
+                        ? `${user === this.user ? 'Your' : `${this.esc(user)}'s`} whole ${this.esc(period.slice(2))} in coffee, told in stories. It opens on Dec ${this.WR_OPEN_DAY}.`
                         : `${user === this.user ? 'Your' : `${this.esc(user)}'s`} ${this.esc(this.monthName(period.slice(2), false))} recap opens when the month is over.`;
                     return `<section class="profile-card" id="recap-card"><h4 class="section-label">Recap</h4>${head}
                         <div class="recap-locked">
