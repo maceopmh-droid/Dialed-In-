@@ -1435,6 +1435,7 @@ declare
   a timestamptz := make_timestamptz(y, 1, 1, 0, 0, 0, tz);
   b timestamptz := make_timestamptz(y + 1, 1, 1, 0, 0, 0, tz);
   me_id uuid := me(); r jsonb;
+  close_ids uuid[] := private.my_close_ids(); follow_ids uuid[] := private.my_following_ids(); blocked uuid[] := private.my_blocked_ids();
 begin
   if me_id is null then raise exception 'Sign in and claim your name first.' using errcode = '28000'; end if;
   with s as (
@@ -1443,7 +1444,11 @@ begin
            coalesce(nullif(btrim(ro.name), ''), nullif(btrim(k.roaster_text), '')) as roaster,
            s.coffee_id, s.brewed_at, nullif(btrim(coalesce(s.grind, '')), '') as grind, s.taste, coalesce(s.tasted, '{}') as tasted,
            case when coalesce(k.kind, 'coffee') = 'coffee' then k.learn end as learn, lower(btrim(coalesce(k.roast, ''))) as roast,
-           (s.owner_id = me_id or not internal.unseen('session', s.id)) as seen, coalesce(p.legacy_name, p.display_name) as who, p.color
+           -- may the caller open this session? the same rule as the sessions_read policy (schema.sql), and not reported or hidden
+           (s.owner_id = me_id or (not (s.owner_id = any(blocked)) and not internal.unseen('session', s.id) and (
+                (s.audience = 'friends' and s.owner_id = any(close_ids))
+             or (s.audience = 'everyone' and (s.owner_id = any(close_ids) or s.owner_id = any(follow_ids) or not private.is_private_profile(s.owner_id)))))) as seen,
+           coalesce(p.legacy_name, p.display_name) as who, p.color
       from sessions s join profiles p on p.id = s.owner_id and p.auth_id is not null
       left join coffees k on k.id = s.coffee_id left join roasters ro on ro.id = k.roaster_id
      where s.deleted_at is null and s.audience <> 'only_me' and s.brewed_at >= a and s.brewed_at < b),
