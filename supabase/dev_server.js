@@ -79,6 +79,7 @@ function whoFrom(req) {
   if (!h.startsWith('Bearer ')) return { sub: null };
   const t = h.slice(7);
   if (t === 'dev' || t === arg('anon-key', 'dev')) return { sub: null };   // the public key alone: signed out
+  if (arg('service-key') && t === arg('service-key')) return { sub: null, service: true };   // v21.17: the server's own key (storage writes anywhere, like service_role)
   try {
     const c = JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString());
     if (c.exp * 1000 < Date.now()) return { expired: true };
@@ -153,6 +154,35 @@ async function handle(req, res) {
     return send(res, out.status, Buffer.from(await out.arrayBuffer()));
   }
 
+  // -- v21.17: the connector for Claude (the real one is a Deno function on Supabase; the web side is the same shared
+  // file). Its database calls go through this stand-in's own PostgREST (so a bad sign-in gets the same 401), and a photo
+  // through its ticket runs as that person, like the real one.
+  if (url.pathname === '/functions/v1/mcp' || url.pathname.startsWith('/functions/v1/mcp/')) {
+    const { handleMcp } = await import(path.join(__dirname, 'functions', '_shared', 'mcp_http.mjs'));
+    const { default: vocab } = await import(path.join(__dirname, 'functions', '_shared', 'vocab.mjs'));
+    const request = new Request('http://localhost:' + PORT + req.url, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : raw });
+    const base = 'http://localhost:' + PORT;
+    const rpc = async (token, fn, args) => {
+      const r = await fetch(`${base}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: 'dev', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(args || {}) });
+      const text = await r.text();
+      if (!r.ok) { let msg = text; try { const j = JSON.parse(text); msg = j.message || j.msg || text; } catch (e) { /* as is */ } throw Object.assign(new Error(msg), { status: r.status }); }
+      return text ? JSON.parse(text) : null;
+    };
+    const one = (uid, q) => { const out = asWho(uid, q); return out === '' ? null : JSON.parse(out); };
+    const asUser = uid => ({ pull: async () => one(uid, 'select to_jsonb(pull_events());'), profile: async () => one(uid, 'select to_jsonb(my_profile());'),
+      push: async ev => one(uid, `select to_jsonb(push_event(${lit(ev)}));`) });
+    const putPhoto = async (name, bytes) => {
+      psql(`insert into storage.objects (bucket_id, name, owner) values ('photos', ${lit(name)}, null) on conflict (bucket_id, name) do nothing;`);
+      const file = path.join(FILES, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(bytes)); stats.uploads++;
+    };
+    global.__mcpSecret = global.__mcpSecret || crypto.randomBytes(24).toString('hex');
+    const out = await handleMcp(request, { publicUrl: base + '/functions/v1/mcp', authServer: base + '/auth/v1', site: arg('site', 'http://localhost:' + arg('static-port', 8080)),
+      vocab, rpc, asUser, putPhoto, secret: global.__mcpSecret });
+    const headers = { ...CORS }; out.headers.forEach((v, k) => { headers[k] = v; });
+    res.writeHead(out.status, headers); res.end(Buffer.from(await out.arrayBuffer()));
+    return;
+  }
+
   // -- v21.3: share-photo (the real one is a Deno function on Supabase): a shared session's stored photo, for a share
   // link opened signed out. The database decides (internal.share_photo_path, as the database owner, like theirs).
   if (url.pathname === '/functions/v1/share-photo' && req.method === 'GET') {
@@ -181,10 +211,10 @@ async function handle(req, res) {
   // -- photo storage (bucket "photos")
   const up = /^\/storage\/v1\/object\/photos\/(.+)$/.exec(url.pathname);
   if (up && req.method === 'POST') {
-    if (!who.sub) return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
+    if (!who.sub && !who.service) return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' });
     const name = decodeURIComponent(up[1]);
     try {
-      asWho(who.sub, `insert into storage.objects (bucket_id, name, owner) values ('photos', ${lit(name)}, '${who.sub}')` +
+      if (who.service) psql(`insert into storage.objects (bucket_id, name, owner) values ('photos', ${lit(name)}, null) on conflict (bucket_id, name) do nothing;`); else asWho(who.sub, `insert into storage.objects (bucket_id, name, owner) values ('photos', ${lit(name)}, '${who.sub}')` +
         (req.headers['x-upsert'] === 'true' ? ` on conflict (bucket_id, name) do update set owner = excluded.owner;` : ';'));
     } catch (e) { return send(res, 400, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }); }
     const file = path.join(FILES, name);
@@ -273,7 +303,8 @@ if (arg('static')) {
   const types = { '.html': 'text/html; charset=utf-8', '.png': 'image/png', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css' };
   http.createServer((req, res) => {
     const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = path.join(dir, u === '/' ? 'index.html' : u);
+    let file = path.join(dir, u === '/' ? 'index.html' : u);
+    if (u.endsWith('/') && fs.existsSync(path.join(file, 'index.html'))) file = path.join(file, 'index.html');   // a folder serves its index.html, like GitHub Pages
     if (!file.startsWith(dir) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end('not found'); }
     res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
     fs.createReadStream(file).pipe(res);

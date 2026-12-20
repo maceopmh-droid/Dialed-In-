@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Connect to Dialed In</title>
+<link rel="apple-touch-icon" href="../../icon.png">
+<!-- v21.17: where Claude (or another app) asks to use someone's Dialed In. Supabase's sign-in server sends people here with
+     ?authorization_id=…; they sign in (the website's own sign-in if they have one, else an email code) and Allow or Cancel.
+     The server address and key are fixed here on purpose: this page must never send a sign-in anywhere else. -->
+<style>
+  :root { --bg: #F6F4EF; --ink: #1E2420; --muted: #6B736D; --line: #E3DED4; --matcha: #4F6F52; --on-matcha: #FFFFFF; --card: #FFFFFF; --soft: #EFEBE3; --warn: #9A5B13; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151816; --ink: #ECEDE9; --muted: #A2A9A3; --line: #2C312D; --matcha: #8DB592; --on-matcha: #10140F; --card: #1C201D; --soft: #232824; --warn: #E0A45C; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+         display: flex; justify-content: center; padding: max(40px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  main { width: 100%; max-width: 420px; }
+  .icons { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 8px 0 22px; }
+  .icons img, .icons .app { width: 60px; height: 60px; border-radius: 15px; display: block; object-fit: cover; }
+  .icons .app { background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; font-size: 1.5rem; color: var(--muted); overflow: hidden; }
+  .icons .dots { display: flex; gap: 5px; } .icons .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+  h1 { font-family: "New York", ui-serif, Georgia, serif; font-weight: 600; font-size: 1.6rem; line-height: 1.2; text-align: center; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); text-align: center; margin: 0 0 22px; font-size: 0.95rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 6px 18px; margin: 0 0 14px; }
+  .row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row svg { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--matcha); }
+  .row b { font-weight: 600; } .row span { display: block; color: var(--muted); font-size: 0.88rem; margin-top: 1px; }
+  .who { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; font-size: 0.95rem; }
+  .who .name { font-weight: 600; } .who .mail { color: var(--muted); font-size: 0.85rem; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 230px; }
+  .fine { color: var(--muted); font-size: 0.85rem; margin: 4px 4px 22px; }
+  .warn { color: var(--warn); font-size: 0.9rem; margin: 0 4px 16px; }
+  button, .btn { font: inherit; font-weight: 600; border: 0; cursor: pointer; border-radius: 999px; padding: 14px 18px; width: 100%; display: block; text-align: center; text-decoration: none; }
+  .primary { background: var(--matcha); color: var(--on-matcha); }
+  .quiet { background: transparent; color: var(--muted); margin-top: 6px; }
+  .link { background: none; padding: 0; width: auto; display: inline; color: var(--matcha); font-weight: 600; font-size: 0.9rem; }
+  button[disabled] { opacity: 0.55; cursor: default; }
+  label { display: block; font-size: 0.9rem; color: var(--muted); margin: 4px 4px 6px; }
+  input { font: inherit; width: 100%; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 16px; padding: 13px 15px; margin: 0 0 14px; outline: none; }
+  input:focus { border-color: var(--matcha); }
+  input.code { letter-spacing: 0.3em; font-variant-numeric: tabular-nums; font-size: 1.25rem; text-align: center; }
+  .err { color: #C0563F; font-size: 0.9rem; margin: -4px 4px 14px; min-height: 0; }
+  .err:empty { display: none; }
+  .center { text-align: center; color: var(--muted); padding: 40px 0; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="icons" aria-hidden="true">
+    <span class="app hide" id="clientIcon"></span>
+    <span class="dots hide" id="iconDots"><i></i><i></i><i></i></span>
+    <img src="../../icon.png" alt="">
+  </div>
+
+  <section id="loading" class="center">One moment…</section>
+
+  <section id="problem" class="hide">
+    <h1 id="problemTitle">This link has run out</h1>
+    <p class="sub" id="problemText">Go back to Claude and tap Connect again.</p>
+  </section>
+
+  <section id="signin" class="hide">
+    <h1>Sign in to Dialed In</h1>
+    <p class="sub" id="signinSub">to connect it to Claude.</p>
+    <form id="emailForm">
+      <label for="email">Your email</label>
+      <input id="email" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com">
+      <p class="err" id="emailErr"></p>
+      <button class="primary" type="submit" id="sendBtn">Send me a code</button>
+    </form>
+    <form id="codeForm" class="hide">
+      <label for="code">The 6-digit code we emailed to <b id="sentTo"></b></label>
+      <input id="code" class="code" type="text" autocomplete="one-time-code" inputmode="numeric" maxlength="8" required placeholder="••••••">
+      <p class="err" id="codeErr"></p>
+      <button class="primary" type="submit" id="verifyBtn">Sign in</button>
+      <button class="quiet" type="button" id="otherEmail">Use a different email</button>
+    </form>
+  </section>
+
+  <section id="consent" class="hide">
+    <h1 id="title">Connect Claude to Dialed In</h1>
+    <p class="sub" id="consentSub">Claude will be able to:</p>
+    <div class="card">
+      <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <div><b>See your coffees and sessions</b><span>Your shelf, recipes, ratings and notes</span></div></div>
+      <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+        <div><b>Log for you</b><span>Add coffees, log sessions and fix them, like the Log does</span></div></div>
+      <div class="row"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8.5 6l1.5-2h4l1.5 2"/></svg>
+        <div><b>Add photos you choose</b><span>To your own sessions</span></div></div>
+    </div>
+    <div class="card"><div class="who"><div><span class="name" id="whoName"></span><span class="mail" id="whoMail"></span></div><button class="link" type="button" id="switchBtn">Not you?</button></div></div>
+    <p class="warn hide" id="notClaude"></p>
+    <p class="fine" id="fine">It can't delete anything. Sessions it logs are seen by the same people as your last one, unless you tell Claude otherwise. Disconnect any time in Claude's settings, under Connectors.</p>
+    <p class="err" id="consentErr"></p>
+    <button class="primary" type="button" id="allowBtn">Allow</button>
+    <button class="quiet" type="button" id="denyBtn">Cancel</button>
+  </section>
+
+  <section id="done" class="hide center"><span id="doneText">Connected. Taking you back to Claude…</span></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var SUPA = 'https://glombusdjwlrgjihnylk.supabase.co', KEY = 'sb_publishable_nunu5PQVtCf8OuAhyt_hXw_xK3A4-8i';
+  var SITE_SESSION = 'dialed_supabase_session', TAB_SESSION = 'dialed_connect_session';
+  var $ = function (id) { return document.getElementById(id); };
+  var aid = new URLSearchParams(location.search).get('authorization_id') || '';
+  var details = null, token = '', email = '';
+
+  function show(id) { ['loading', 'problem', 'signin', 'consent', 'done'].forEach(function (s) { $(s).classList.toggle('hide', s !== id); }); }
+  function problem(title, text) { $('problemTitle').textContent = title; $('problemText').textContent = text; show('problem'); }
+  function read(k, store) { try { return JSON.parse((store || localStorage).getItem(k) || 'null'); } catch (e) { return null; } }
+  function write(k, v, store) { try { (store || localStorage).setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+  async function call(path, opts) {
+    opts = opts || {};
+    var h = { apikey: KEY };
+    if (opts.body !== undefined) h['Content-Type'] = 'application/json';
+    if (opts.token) h.Authorization = 'Bearer ' + opts.token;
+    var res = await fetch(SUPA + path, { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'), headers: h, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+    var text = await res.text(), j = null;
+    try { j = text ? JSON.parse(text) : null; } catch (e) { j = null; }
+    if (!res.ok) { var err = new Error((j && (j.msg || j.message || j.error_description || j.error)) || ('Error ' + res.status)); err.status = res.status; err.code = j && (j.error_code || j.code); throw err; }
+    return j;
+  }
+  var fresh = function (s) { return s && s.access_token && Number(s.expires_at) - 60 > Date.now() / 1000; };
+
+  // a sign-in already here: this tab's own, or the website's (renewed the way the app renews it, so the app keeps working)
+  async function existingToken() {
+    var t = read(TAB_SESSION, sessionStorage);
+    if (fresh(t)) return t.access_token;
+    var s = read(SITE_SESSION);
+    if (fresh(s)) return s.access_token;
+    if (s && s.refresh_token) {
+      try {
+        var j = await call('/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: s.refresh_token } });
+        var now = read(SITE_SESSION) || s;
+        write(SITE_SESSION, Object.assign({}, now, { access_token: j.access_token, refresh_token: j.refresh_token || now.refresh_token,
+          expires_at: Number(j.expires_at) || Math.floor(Date.now() / 1000) + (Number(j.expires_in) || 3600), user: j.user ? { id: j.user.id, email: j.user.email || '' } : now.user }));
+        return j.access_token;
+      } catch (e) { return ''; }
+    }
+    return '';
+  }
+
+  function clientHost() { try { return new URL(details.redirect_uri || details.redirect_url || '').hostname; } catch (e) { return ''; } }
+  function isClaude(host) { return /(^|\.)claude\.(ai|com)$/.test(host); }
+
+  async function load() {
+    if (!aid) return problem('Open this from Claude', 'In Claude, add Dialed In under Settings, Connectors, then tap Connect. It brings you here.');
+    show('loading');
+    token = token || await existingToken();
+    if (!token) { show('signin'); return; }
+    try { details = await call('/auth/v1/oauth/authorizations/' + encodeURIComponent(aid), { token: token }); }
+    catch (e) {
+      if (e.status === 401 || (e.status === 403 && /jwt|token|sign/i.test(e.message))) { token = ''; try { sessionStorage.removeItem(TAB_SESSION); } catch (x) {} show('signin'); return; }
+      return problem('This link has run out', 'Go back to Claude and tap Connect again.');
+    }
+    if (details && !details.authorization_id && details.redirect_url) { show('done'); location.replace(details.redirect_url); return; }   // already allowed before
+    var profile = null;
+    try { profile = await call('/rest/v1/rpc/my_profile', { token: token, body: {} }); } catch (e) { profile = null; }
+    if (!profile || !profile.name) return problem('Finish setting up Dialed In first', 'Open the Dialed In app, sign in with this email and pick your name. Then go back to Claude and tap Connect again.');
+    var cname = String((details.client && (details.client.name || details.client.client_name)) || 'An app').slice(0, 60), host = clientHost();
+    var claude = isClaude(host) && /claude/i.test(cname);
+    var shown = claude ? 'Claude' : /claude/i.test(cname) ? 'an app' : cname;   // only Claude's own address may call itself Claude here
+    $('title').textContent = 'Connect ' + shown + ' to Dialed In';
+    $('consentSub').textContent = shown.charAt(0).toUpperCase() + shown.slice(1) + ' will be able to:';
+    $('fine').textContent = "It can't delete anything. Sessions it logs are seen by the same people as your last one, unless you say otherwise. Disconnect any time in " + (claude ? "Claude's settings, under Connectors." : "that app's settings.");
+    var logo = details.client && details.client.logo_uri;   // the app's own picture, if it gave one; otherwise just Dialed In's
+    if (logo && /^https:\/\//.test(logo)) { var im = new Image(); im.alt = ''; im.onload = function () { $('clientIcon').appendChild(im); $('clientIcon').classList.remove('hide'); $('iconDots').classList.remove('hide'); }; im.src = logo; im.style.cssText = 'width:100%;height:100%;object-fit:cover'; }
+    if (!claude) { $('notClaude').textContent = 'This isn\u2019t Claude' + (host ? ': it goes back to ' + host : '') + '. Only allow it if you trust it.'; $('notClaude').classList.remove('hide'); }
+    $('whoName').textContent = profile.name;
+    $('whoMail').textContent = (details.user && details.user.email) || '';
+    show('consent');
+  }
+
+  async function decide(action) {
+    $('allowBtn').disabled = $('denyBtn').disabled = true; $('consentErr').textContent = '';
+    try {
+      var j = await call('/auth/v1/oauth/authorizations/' + encodeURIComponent(aid) + '/consent', { token: token, body: { action: action } });
+      if (!j || !j.redirect_url) throw new Error('no redirect');
+      $('doneText').textContent = action === 'approve' ? 'Connected. Taking you back\u2026' : 'Cancelled. Taking you back\u2026';
+      show('done'); location.replace(j.redirect_url);
+    } catch (e) {
+      $('allowBtn').disabled = $('denyBtn').disabled = false;
+      $('consentErr').textContent = e.status >= 400 && e.status < 500 ? 'This link has run out. Go back to Claude and tap Connect again.' : 'That didn\u2019t go through. Check your connection and try again.';
+    }
+  }
+
+  $('emailForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault(); email = $('email').value.trim(); $('emailErr').textContent = ''; $('sendBtn').disabled = true;
+    try { await call('/auth/v1/otp', { body: { email: email, create_user: false } }); $('sentTo').textContent = email; $('emailForm').classList.add('hide'); $('codeForm').classList.remove('hide'); $('code').focus(); }
+    catch (e) { $('emailErr').textContent = /signup|not allowed|not found|user/i.test(e.message) && e.status !== 429 ? 'There\u2019s no Dialed In account with that email. Make one in the app first, then come back.' : e.status === 429 ? 'Too many codes asked for. Wait a minute and try again.' : 'That didn\u2019t go through. Check your connection and try again.'; }
+    $('sendBtn').disabled = false;
+  });
+  $('codeForm').addEventListener('submit', async function (ev) {
+    ev.preventDefault(); $('codeErr').textContent = ''; $('verifyBtn').disabled = true;
+    try {
+      var j = await call('/auth/v1/verify', { body: { type: 'email', email: email, token: $('code').value.replace(/\s+/g, '') } });
+      write(TAB_SESSION, { access_token: j.access_token, expires_at: Number(j.expires_at) || Math.floor(Date.now() / 1000) + (Number(j.expires_in) || 3600) }, sessionStorage);
+      token = j.access_token; await load();
+    } catch (e) { $('codeErr').textContent = e.status >= 400 && e.status < 500 ? 'That code didn\u2019t work. Check it, or send a new one.' : 'That didn\u2019t go through. Check your connection and try again.'; }
+    $('verifyBtn').disabled = false;
+  });
+  $('code').addEventListener('input', function () { $('codeErr').textContent = ''; });
+  $('email').addEventListener('input', function () { $('emailErr').textContent = ''; });
+  $('otherEmail').addEventListener('click', function () { $('codeForm').classList.add('hide'); $('emailForm').classList.remove('hide'); $('code').value = ''; $('email').focus(); });
+  $('switchBtn').addEventListener('click', function () { token = ''; try { sessionStorage.removeItem(TAB_SESSION); } catch (e) {} $('signinSub').textContent = 'with the account you want to connect.'; $('emailForm').classList.remove('hide'); $('codeForm').classList.add('hide'); show('signin'); });
+  $('allowBtn').addEventListener('click', function () { decide('approve'); });
+  $('denyBtn').addEventListener('click', function () { decide('deny'); });
+  load().catch(function () { problem('Something went wrong', 'Check your connection, then go back to Claude and tap Connect again.'); });
+})();
+</script>
+</body>
+</html>

@@ -22,6 +22,8 @@ jobs:
         run: node tools/test_learn.js
       - name: "Learn: the server accepts exactly the recognizer's ids"
         run: node tools/learn_ids.js --check
+      - name: "Claude connector (v21.17): its methods, kinds and flavor words match the app's"
+        run: node tools/connector_vocab.js --check
 
   privacy:
     name: database privacy rules
@@ -56,9 +58,12 @@ jobs:
       - name: "Learn (v19.0): tags on coffees, and community numbers that only count sessions you may open"
         if: success() || failure()   # (v19.0: each suite runs even when an earlier one fails, so one red check doesn't hide the rest)
         run: node supabase/test_learn.js --host localhost --user postgres
+      - name: "Claude connector (v21.17): sign-in challenge, every tool, sessions saved like the Log, who sees what, photo links"
+        if: success() || failure()
+        run: node supabase/test_mcp.js --host localhost --user postgres
 
   machine-functions:
-    name: Shot Logger machine functions (Deno)
+    name: Shot Logger and Claude connector functions (Deno)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -75,9 +80,16 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check the functions as Supabase will run them
-        run: deno check supabase/functions/shot-inbox/index.ts supabase/functions/machine-sync/index.ts
+        run: deno check supabase/functions/shot-inbox/index.ts supabase/functions/machine-sync/index.ts supabase/functions/mcp/index.ts
       - name: Run them for real (Deno, postgres.js, the database)
         env:
           PGHOST: localhost
           PGUSER: postgres
         run: bash supabase/functions/try_functions.sh
+      - uses: actions/setup-node@v4
+        if: success() || failure()
+        with:
+          node-version: '20'
+      - name: "The Claude connector for real (v21.17): Deno, postgres.js and storage, with the stand-in as the rest of Supabase"
+        if: success() || failure()
+        run: node supabase/test_mcp.js --host localhost --user postgres --deno

@@ -1,0 +1,62 @@
+# v21.17: the Claude connector. Deploys the mcp function (Claude talks to it; it checks each sign-in through the
+# database), turns on Supabase's sign-in for apps (supabase/connect_auth.py), then checks from outside that Claude would
+# find everything: the sign-in challenge, where to sign in, and the sign-in server's own description. Prints only status
+# codes and setting names (GitHub's logs are public). Needs the SUPABASE_ACCESS_TOKEN secret. Runs when pushed to the
+# `supabase-connect` branch; safe to run again.
+name: supabase connect
+on:
+  push:
+    branches: [supabase-connect]
+
+jobs:
+  connect:
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_REF: glombusdjwlrgjihnylk
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Is there an access token yet?
+        id: cfg
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "No SUPABASE_ACCESS_TOKEN secret yet: nothing deployed." > "$RUNNER_TEMP/c.txt"; cat "$RUNNER_TEMP/c.txt"; bash supabase/report.sh "connect" "$RUNNER_TEMP/c.txt"; fi
+      - uses: supabase/setup-cli@v1
+        if: steps.cfg.outputs.skip != '1'
+        with:
+          version: latest
+      - name: Deploy the mcp function
+        if: steps.cfg.outputs.skip != '1'
+        run: |
+          set +e
+          supabase functions deploy mcp --project-ref "$PROJECT_REF" --no-verify-jwt --yes 2>&1 | tee "$RUNNER_TEMP/d.txt"; rc=${PIPESTATUS[0]}
+          bash supabase/report.sh "Deploy mcp" "$RUNNER_TEMP/d.txt"; exit $rc
+      - name: Turn on sign-in for apps
+        if: steps.cfg.outputs.skip != '1'
+        run: |
+          set +e
+          python3 supabase/connect_auth.py 2>&1 | tee "$RUNNER_TEMP/a.txt"; rc=${PIPESTATUS[0]}
+          bash supabase/report.sh "Sign-in for apps" "$RUNNER_TEMP/a.txt"; exit $rc
+      - name: Check what Claude will see
+        if: success() || failure()
+        run: |
+          set +e
+          F="https://$PROJECT_REF.supabase.co/functions/v1/mcp"; A="https://$PROJECT_REF.supabase.co"; fails=0
+          sleep 5
+          {
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$F" -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')
+            hdr=$(curl -s -D - -o /dev/null -X POST "$F" -H 'Content-Type: application/json' --data '{}' | tr -d '\r' | grep -i '^www-authenticate:')
+            if [ "$code" = "401" ] && echo "$hdr" | grep -q "resource_metadata=\"$F/.well-known/oauth-protected-resource\""; then echo "PASS no sign-in: 401, pointing to where to sign in"; else echo "FAIL no sign-in: $code"; fails=$((fails+1)); fi
+            m=$(curl -s "$F/.well-known/oauth-protected-resource")
+            if echo "$m" | grep -q "\"resource\":\"$F\"" && echo "$m" | grep -q "\"authorization_servers\":\[\"$A/auth/v1\"\]"; then echo "PASS where to sign in: the connector and its sign-in server"; else echo "FAIL where to sign in"; fails=$((fails+1)); fi
+            d=$(curl -s -w ' %{http_code}' "$A/.well-known/oauth-authorization-server/auth/v1")
+            echo "sign-in server description: ${d##* }"
+            for k in authorization_endpoint token_endpoint registration_endpoint; do
+              if echo "$d" | grep -q "\"$k\""; then echo "PASS it lists $k"; else echo "FAIL it doesn't list $k"; fails=$((fails+1)); fi
+            done
+            echo "$d" | grep -q '"S256"' && echo "PASS PKCE (S256)" || { echo "FAIL no S256"; fails=$((fails+1)); }
+            p=$(curl -s -o /dev/null -w '%{http_code}' "https://maceopmh-droid.github.io/Dialed-In-/oauth/consent/")
+            echo "the consent page on the website: $p (200 once it's on main)"
+            echo "$fails failed"
+          } | tee "$RUNNER_TEMP/k.txt"
+          bash supabase/report.sh "What Claude will see" "$RUNNER_TEMP/k.txt"
+          grep -q '^0 failed$' "$RUNNER_TEMP/k.txt"

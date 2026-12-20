@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Add a photo · Dialed In</title>
+<link rel="apple-touch-icon" href="../icon.png">
+<!-- v21.17: the link Claude gives when it logs a session and has a photo it can't send itself. The part after # is a
+     one-time ticket (signed by the server, good for a day) that says which session; no sign-in is needed. The photo is
+     made smaller here (about 1600 px, JPEG) and sent to the connector, which puts it on the session. -->
+<style>
+  :root { --bg: #F6F4EF; --ink: #1E2420; --muted: #6B736D; --line: #E3DED4; --matcha: #4F6F52; --on-matcha: #FFFFFF; --card: #FFFFFF; --soft: #EFEBE3; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151816; --ink: #ECEDE9; --muted: #A2A9A3; --line: #2C312D; --matcha: #8DB592; --on-matcha: #10140F; --card: #1C201D; --soft: #232824; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+         display: flex; justify-content: center; padding: max(40px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom)); }
+  main { width: 100%; max-width: 420px; }
+  .icon { width: 56px; height: 56px; border-radius: 14px; display: block; margin: 8px auto 20px; }
+  h1 { font-family: "New York", ui-serif, Georgia, serif; font-weight: 600; font-size: 1.6rem; line-height: 1.2; text-align: center; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); text-align: center; margin: 0 0 22px; font-size: 0.95rem; }
+  .pick { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; aspect-ratio: 4 / 3; border-radius: 22px; border: 1.5px dashed var(--line); background: var(--card);
+          color: var(--muted); cursor: pointer; overflow: hidden; position: relative; margin: 0 0 14px; }
+  .pick svg { width: 34px; height: 34px; color: var(--matcha); }
+  .pick b { color: var(--ink); font-weight: 600; }
+  .pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .pick.has { border-style: solid; }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  button { font: inherit; font-weight: 600; border: 0; cursor: pointer; border-radius: 999px; padding: 14px 18px; width: 100%; display: block; }
+  .primary { background: var(--matcha); color: var(--on-matcha); }
+  .quiet { background: transparent; color: var(--muted); margin-top: 6px; }
+  button[disabled] { opacity: 0.55; cursor: default; }
+  .err { color: #C0563F; font-size: 0.9rem; margin: -4px 4px 14px; text-align: center; }
+  .err:empty { display: none; }
+  .done { text-align: center; }
+  .done svg { width: 54px; height: 54px; color: var(--matcha); display: block; margin: 0 auto 14px; }
+  .center { text-align: center; color: var(--muted); padding: 40px 0; }
+  .hide { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="../icon.png" alt="" aria-hidden="true">
+
+  <section id="loading" class="center">One moment…</section>
+
+  <section id="problem" class="hide">
+    <h1 id="problemTitle">This photo link has run out</h1>
+    <p class="sub" id="problemText">Ask Claude for a new one.</p>
+  </section>
+
+  <section id="pickView" class="hide">
+    <h1>Add a photo</h1>
+    <p class="sub" id="label">to your session</p>
+    <label class="pick" id="pick" for="file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><circle cx="12" cy="13" r="3.5"/><path d="M8.5 6l1.5-2h4l1.5 2"/></svg>
+      <span><b>Choose a photo</b></span>
+    </label>
+    <input id="file" type="file" accept="image/*">
+    <p class="err" id="err"></p>
+    <button class="primary" type="button" id="send" disabled>Add photo</button>
+    <button class="quiet hide" type="button" id="again">Choose a different one</button>
+  </section>
+
+  <section id="doneView" class="hide done">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M8 12.5l2.7 2.7L16 9.8"/></svg>
+    <h1>Photo added</h1>
+    <p class="sub" id="doneText">It's on your session in Dialed In.</p>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var MCP = 'https://glombusdjwlrgjihnylk.supabase.co/functions/v1/mcp';
+  var $ = function (id) { return document.getElementById(id); };
+  var ticket = decodeURIComponent(location.hash.replace(/^#/, '')).trim(), blob = null, label = '';
+
+  function show(id) { ['loading', 'problem', 'pickView', 'doneView'].forEach(function (s) { $(s).classList.toggle('hide', s !== id); }); }
+  function problem(title, text) { $('problemTitle').textContent = title; $('problemText').textContent = text; show('problem'); }
+
+  // about 1600 px on the long side, as a JPEG (an iPhone photo goes from several MB to a few hundred KB)
+  function shrink(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * s), h = Math.round(img.naturalHeight * s);
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error('no image')); }, 'image/jpeg', 0.86);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('not an image')); };
+      img.src = url;
+    });
+  }
+
+  async function start() {
+    if (!/^[A-Za-z0-9_.-]{20,}$/.test(ticket)) return problem('This photo link isn\u2019t complete', 'Copy the whole link from Claude, or ask Claude for a new one.');
+    try {
+      var r = await fetch(MCP + '/photo/' + ticket), j = await r.json().catch(function () { return {}; });
+      if (!r.ok || !j.ok) return problem(/run out/i.test(j.error || '') ? 'This photo link has run out' : 'This photo link isn\u2019t valid', 'Ask Claude for a new one.');
+      label = j.label || '';
+      $('label').textContent = label ? 'to ' + label : 'to your session';
+      show('pickView');
+    } catch (e) { problem('Couldn\u2019t reach Dialed In', 'Check your connection and open the link again.'); }
+  }
+
+  $('file').addEventListener('change', async function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    $('err').textContent = ''; $('send').disabled = true;
+    try {
+      blob = await shrink(f);
+      var pick = $('pick'), old = pick.querySelector('img'); if (old) old.remove();
+      var im = new Image(); im.alt = ''; im.src = URL.createObjectURL(blob); pick.appendChild(im); pick.classList.add('has');
+      $('send').disabled = false; $('again').classList.remove('hide');
+    } catch (e) { blob = null; $('err').textContent = 'That file isn\u2019t a photo this browser can open. Try another.'; }
+  });
+  $('again').addEventListener('click', function () { $('file').click(); });
+  $('send').addEventListener('click', async function () {
+    if (!blob) return;
+    $('send').disabled = true; $('send').textContent = 'Adding\u2026'; $('err').textContent = '';
+    try {
+      var r = await fetch(MCP + '/photo/' + ticket, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: blob }), j = await r.json().catch(function () { return {}; });
+      if (!r.ok || !j.ok) throw Object.assign(new Error(j.error || 'failed'), { shown: j.error });
+      show('doneView');
+    } catch (e) {
+      $('err').textContent = e.shown || 'That didn\u2019t go through. Check your connection and try again.';
+      $('send').disabled = false; $('send').textContent = 'Add photo';
+    }
+  });
+  start();
+})();
+</script>
+</body>
+</html>
