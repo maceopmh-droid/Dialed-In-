@@ -1,14 +1,14 @@
 // v21.17: the Claude connector (supabase/functions/_shared/mcp_http.mjs) end to end on the local stand-in, with
 // made-up people: the sign-in challenge Claude follows, the MCP handshake, every tool, the session saved exactly like the
 // app's Log saves one, who sees what, and photos through their one-time ticket.
-//   node supabase/test_mcp.js --host <socket dir or host> [--user postgres] [--port 54398] [--deno]
+//   node supabase/test_mcp.js --host <socket dir or host> [--user postgres] [--port 17398] [--deno]
 // --deno runs the connector itself as Supabase will (supabase/functions/mcp under Deno, postgres.js straight to the
 // database, photos into storage with the server key), with the stand-in as the rest of Supabase (sign-ins, the database
 // functions, storage). The checks workflow does that; without it the stand-in's own copy of the web side answers.
 const { spawn } = require('child_process');
 const path = require('path'), fs = require('fs');
 const arg = (k, d = null) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const HOST = arg('host'), USER = arg('user', 'postgres'), PORT = Number(arg('port', 54398)), DB = 'dialed_mcp_test';
+const HOST = arg('host'), USER = arg('user', 'postgres'), PORT = Number(arg('port', 17398)), DB = 'dialed_mcp_test';   // (a port below Linux's range for outgoing connections, so one can't be holding it)
 if (!HOST) { console.error('usage: node supabase/test_mcp.js --host <socket dir or host> [--user postgres]'); process.exit(2); }
 const DENO = process.argv.includes('--deno'), SERVICE = 'svc-' + require('crypto').randomBytes(12).toString('hex');
 const API = `http://localhost:${PORT}`, MCP = `${API}/functions/v1/mcp`;
