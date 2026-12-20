@@ -150,9 +150,27 @@ const textOf = res => (res && res.content && res.content[0] && res.content[0].te
     ok(r.structuredContent.sessions.length === 3 && r.structuredContent.sessions.every(s => s.coffee), 'recent sessions, newest first');
     r = await tool(rosa, 'get_recent_sessions', { method: 'pour over' });
     ok(r.structuredContent.sessions.length === 1 && r.structuredContent.sessions[0].session_id === s1 && r.structuredContent.sessions[0].taste.acidity === 7, 'filtered by method, with its taste');
+    // what Claude reads is the text, so the text carries everything (Maceo's first try, Dec 20: sessions came back as just
+    // date, method, coffee and stars)
+    const s1line = textOf(await tool(rosa, 'get_recent_sessions', { method: 'pour over' }));
+    ok(/^\d+: \d{4}-\d\d-\d\d \d\d:\d\d UTC · Pour Over on Onyx Coffee Lab Geometry · grind 22, 15 g → 250 g \(1:16\.7\), 182 s, 94°C · 5★ · taste acidity 7, body 4 · flavors Blueberry, Milk chocolate, grape soda · "Even better the second sip\." · seen by Everyone$/.test(s1line), 'a session line has the time zone, the whole recipe with ratio, stars, taste, flavors, notes and who sees it: ' + s1line);
     r = await tool(rosa, 'get_my_coffees', {});
     const g = r.structuredContent.coffees.find(c => c.coffee_id === geo);
     ok(g && g.sessions === 4 && g.last_session && r.structuredContent.coffees.every(c => c.coffee_id !== stereo), 'her shelf: her coffees only, with counts and the last recipe');
+    const gline = textOf(r).split('\n').find(l => l.startsWith(geo + ':')) || '';
+    ok(/Onyx Coffee Lab Geometry · Ethiopia, Colombia · Washed · Light roast · roasted 2026-12-01 \(\d+ days ago\) · 4 sessions · last \d{4}-\d\d-\d\d Espresso: 18 g → 36 g \(1:2\.0\), 28 s, no rating · best \d{4}-\d\d-\d\d Pour Over: grind 22, 15 g → 250 g \(1:16\.7\), 182 s, 94°C, 5★$/.test(gline), 'a coffee line has the bag, the roast date and its age, and the last and best recipes with stars: ' + gline);
+    ok(g.best_session && g.best_session.session_id === s1 && g.days_since_roast >= 0, '...and the same in its data');
+    const tline = textOf(r).split('\n').find(l => l.startsWith(tea + ':')) || '';
+    ok(/Rishi Jasmine Pearls · Green · 1 session · last .* Gongfu: 5 g → 100 g \(1:20\.0\), 90°C, 4★ \(their best on it\)$/.test(tline), 'a tea: its type, and a last session that is also the best: ' + tline);
+
+    // a friend's coffee: Theo follows Rosa, so he can see and brew her bag, as in the app; it joins his shelf, marked as hers
+    r = await tool(theo, 'log_session', { coffee_id: geo, method: 'Pour Over', dose_g: 15, yield_g: 240, rating: 4 });
+    ok(r && !r.isError && /on Onyx Coffee Lab Geometry \(Rosa's\)/.test(textOf(r)), 'logging on a friend\'s coffee he can see: ' + textOf(r).split('\n')[0]);
+    r = await tool(theo, 'get_my_coffees', {});
+    const tg = r.structuredContent.coffees.find(c => c.coffee_id === geo);
+    ok(tg && tg.owner === 'Rosa' && tg.sessions === 1 && /Geometry \(Rosa's\)/.test(textOf(r)), 'it\'s on his shelf now, marked as Rosa\'s, counting only his sessions');
+    ok(/on Onyx Coffee Lab Geometry \(Rosa's\)/.test(textOf(await tool(theo, 'get_recent_sessions', { limit: 1 }))), '...and his session says whose coffee it is');
+    ok((await tool(rosa, 'get_my_coffees', {})).structuredContent.coffees.find(c => c.coffee_id === geo).sessions === 4, 'her count stays hers');
 
     // ---- photos
     r = await tool(rosa, 'add_photo', { session_id: s1 });

@@ -87,17 +87,17 @@ function toolList(vocab) {
     taste: { type: 'object', properties: tasteProps, description: 'Taste sliders, 1 to 10 (5 = middle). Only the ones they described.' },
     flavor_notes: notesSchema,
     notes: { type: 'string', description: 'Their words about the cup, as they said them.' },
-    brewed_at: { type: 'string', description: 'When, as an ISO date and time. Default: now.' },
+    brewed_at: { type: 'string', description: 'When, as an ISO date and time with its UTC offset (2026-12-20T09:30:00-06:00). Default: now.' },
     roast_date: { type: 'string', description: 'Roast date of the bag (YYYY-MM-DD), if they said it.' },
     who_sees: { type: 'string', enum: ['everyone', 'friends', 'only_me'], description: 'Who sees the session. Default: like their last session.' },
     notes_seen_by: { type: 'string', enum: ['everyone', 'friends'] },
     photo_seen_by: { type: 'string', enum: ['everyone', 'friends'] }
   };
   return [
-    { name: 'get_my_coffees', title: 'Get my coffees', description: 'The coffees and teas on the person\'s Dialed In shelf, most recently brewed first, with each one\'s last recipe. Use it to find the coffee_id for log_session.',
+    { name: 'get_my_coffees', title: 'Get my coffees', description: 'The coffees and teas on the person\'s Dialed In shelf (ones they added, and friends\' coffees they brewed, marked with whose they are), most recently brewed first: the bag\'s details and roast date (with days since roasting), how many sessions, and their last and best-rated recipe on it with stars and ratio. Use it to find the coffee_id for log_session. Times are UTC.',
       inputSchema: { type: 'object', properties: { kind: { type: 'string', enum: ['coffee', 'tea', 'all'] }, limit: { type: 'integer', minimum: 1, maximum: 100 } } },
       annotations: { readOnlyHint: true, openWorldHint: false } },
-    { name: 'get_recent_sessions', title: 'Get recent sessions', description: 'The person\'s own recent sessions (newest first): recipe, rating, taste and notes. Optionally for one coffee or method.',
+    { name: 'get_recent_sessions', title: 'Get recent sessions', description: 'The person\'s own recent sessions (newest first), each with the full recipe (grind, dose → yield with ratio, time, temperature), rating, taste sliders, flavor notes, their written notes, who sees it and whether it has a photo. Optionally for one coffee or method. Times are UTC.',
       inputSchema: { type: 'object', properties: { coffee_id: { type: 'string' }, method: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 50 } } },
       annotations: { readOnlyHint: true, openWorldHint: false } },
     { name: 'add_coffee', title: 'Add a coffee', description: 'Add a coffee (or tea) to their shelf. If one with the same roaster and name is already there, that one is returned.',
@@ -107,7 +107,7 @@ function toolList(vocab) {
         roast: { type: 'string', description: 'Roast level: Light, Medium-light, Medium, Medium-dark, Dark.' }, roast_date: { type: 'string', description: 'YYYY-MM-DD' },
         tea_type: { type: 'string', description: `For tea: ${vocab.teaTypes.join(', ')}.` } } },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
-    { name: 'log_session', title: 'Log a session', description: 'Log a brew or a drink on one of their coffees, like the app\'s Log. Returns the new session\'s id.',
+    { name: 'log_session', title: 'Log a session', description: 'Log a brew or a drink, like the app\'s Log, on a coffee from get_my_coffees (theirs, or a friend\'s they can see). Returns the new session\'s id.',
       inputSchema: { type: 'object', required: ['coffee_id', 'method'], properties: { coffee_id: { type: 'string' }, ...brewFields } },
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
     { name: 'update_session', title: 'Fix a session', description: 'Change one of their sessions: only the fields given change.',
@@ -120,32 +120,71 @@ function toolList(vocab) {
 }
 
 // ---- reading what the app knows (pull_events: everything the person may see, in the app's own format)
+// Their shelf is what the app's Coffees › Mine shows: coffees they added, and coffees they brewed (a friend's bag they
+// shared). Any coffee they can see can be logged on, as in the app.
 function shelf(events, me) {
   const mine = e => lower(e.owner || e.user) === lower(me);
-  const beans = events.filter(e => e && e.type === 'bean' && mine(e));
+  const all = events.filter(e => e && e.type === 'bean');
   const brews = events.filter(e => e && e.type === 'brew' && mine(e)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  return { beans, brews, bean: id => beans.find(b => String(b.id) === String(id)), brew: id => brews.find(b => String(b.id) === String(id)) };
+  const brewed = new Set(brews.map(b => String(b.beanId)));
+  const beans = all.filter(b => mine(b) || brewed.has(String(b.id)));
+  return { beans, brews, me, mine, bean: id => all.find(b => String(b.id) === String(id)), brew: id => brews.find(b => String(b.id) === String(id)) };
 }
-const beanLabel = b => b ? [b.roaster, b.name].map(x => clip(x, 60)).filter(x => x && !/^Unknown (Roaster|Brand)$/.test(x)).join(' ') || 'a coffee' : 'a coffee';
+const ownerOf = (b, sh) => b && sh && !sh.mine(b) ? clip(b.owner || b.user, 40) : '';
+const beanLabel = (b, sh) => {
+  if (!b) return 'a coffee that isn\'t there any more';
+  const name = [b.roaster, b.name].map(x => clip(x, 60)).filter(x => x && !/^Unknown (Roaster|Brand)$/.test(x)).join(' ') || 'a coffee';
+  const o = ownerOf(b, sh);
+  return o ? `${name} (${o}'s)` : name;
+};
+const stars = r => Number(r) > 0 ? `${Number(r)}★` : '';
+const ratioOf = e => Number(e.dose) > 0 && Number(e.yield) > 0 ? `1:${(Number(e.yield) / Number(e.dose)).toFixed(1)}` : '';
+const utc = d => { const t = new Date(d); return d && !isNaN(t) ? t.toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : String(d || ''); };
+const methodName = e => `${e.method || '?'}${e.sub ? ` (${e.sub})` : ''}`;
 const recipeLine = (e, W) => {
   const p = W.methods[e.method] || {}, bits = [];
-  if (e.sub) bits.push(e.sub);
   if (e.grind) bits.push(`grind ${e.grind}`);
-  if (Number(e.dose) > 0) bits.push(`${e.dose} g in`);
-  if (Number(e.yield) > 0) bits.push(`${e.yield} g ${e.method === 'Espresso' ? 'out' : 'water'}`);
+  const d = Number(e.dose) > 0, y = Number(e.yield) > 0;
+  if (d && y) bits.push(`${e.dose} g → ${e.yield} g (${ratioOf(e)})`);
+  else if (d) bits.push(`${e.dose} g in`);
+  else if (y) bits.push(`${e.yield} g ${e.method === 'Espresso' ? 'out' : 'water'}`);
   if (Number(e.time) > 0) bits.push(`${e.time}${e.timeUnit === 'h' || p.unit === 'h' ? ' h' : e.timeUnit === 'm' ? ' min' : ' s'}`);
   if (Number(e.temp) > 0) bits.push(`${e.temp}°C`);
   return bits.join(', ');
 };
+const tasteOf = e => {
+  const tasted = Array.isArray(e.tasted) ? e.tasted : [], out = {};
+  TASTE.forEach(([k, key]) => { if (tasted.includes(key) && Number.isFinite(Number(e[key]))) out[k] = Number(e[key]); });
+  return out;
+};
+const notesOf = e => {   // in the order they were picked (the flavors line keeps it; the database sorts the map's keys)
+  const fn = e.flavorNotes && typeof e.flavorNotes === 'object' ? Object.keys(e.flavorNotes) : [];
+  const order = String(e.flavors || '').split(',').map(x => x.trim()).filter(x => x && (!fn.length || fn.includes(x)));
+  return [...new Set([...order, ...fn])];
+};
+const whoLabel = a => ({ everyone: 'Everyone', friends: 'Friends', only_me: 'Only them' }[a] || a || '');
+function daysSince(dateStr) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateStr || ''))) return null;
+  const n = Math.floor((Date.now() - Date.parse(dateStr + 'T12:00:00Z')) / 86400e3);
+  return n >= 0 ? n : null;
+}
 function sessionView(e, sh, W) {
-  const b = sh.bean(e.beanId), taste = {};
-  const tasted = Array.isArray(e.tasted) ? e.tasted : [];
-  TASTE.forEach(([k, key]) => { if (tasted.includes(key)) taste[k] = Number(e[key]); });
-  return { session_id: String(e.id), coffee_id: String(e.beanId || ''), coffee: beanLabel(b), date: e.date, method: e.method, kind: e.sub || undefined,
-    grind: e.grind || undefined, dose_g: Number(e.dose) || undefined, yield_g: Number(e.yield) || undefined, time: Number(e.time) || undefined,
-    time_unit: e.timeUnit || (W.methods[e.method] || {}).unit || 's', temp_c: Number(e.temp) || undefined, rating: Number(e.rating) || undefined,
-    taste: Object.keys(taste).length ? taste : undefined, flavor_notes: e.flavorNotes && typeof e.flavorNotes === 'object' ? Object.keys(e.flavorNotes) : undefined,
-    notes: e.notes ? clip(e.notes, 400) : undefined, has_photo: !!e.photo, who_sees: e.audience || undefined };
+  const b = sh.bean(e.beanId), taste = tasteOf(e), fn = notesOf(e);
+  return { session_id: String(e.id), coffee_id: String(e.beanId || ''), coffee: beanLabel(b, sh), coffee_owner: ownerOf(b, sh) || undefined, date: e.date, date_utc: utc(e.date),
+    method: e.method, kind: e.sub || undefined, grind: e.grind || undefined, dose_g: Number(e.dose) || undefined, yield_g: Number(e.yield) || undefined, ratio: ratioOf(e) || undefined,
+    time: Number(e.time) || undefined, time_unit: e.timeUnit || (W.methods[e.method] || {}).unit || 's', temp_c: Number(e.temp) || undefined, rating: Number(e.rating) || undefined,
+    taste: Object.keys(taste).length ? taste : undefined, flavor_notes: fn.length ? fn : undefined, notes: e.notes ? clip(e.notes, 600) : undefined,
+    has_photo: !!e.photo, who_sees: e.audience || undefined, notes_seen_by: e.audience && e.audience !== 'only_me' ? (e.noteAudience || 'friends') : undefined,
+    photo_seen_by: e.photo && e.audience !== 'only_me' ? (e.photoAudience || 'friends') : undefined };
+}
+// one line per session, everything Claude needs to coach the next one
+function sessionLine(v) {
+  const taste = v.taste ? Object.entries(v.taste).map(([k, n]) => `${k} ${n}`).join(', ') : '';
+  const recipe = [v.grind ? `grind ${v.grind}` : '', v.dose_g && v.yield_g ? `${v.dose_g} g → ${v.yield_g} g (${v.ratio})` : v.dose_g ? `${v.dose_g} g in` : v.yield_g ? `${v.yield_g} g` : '',
+    v.time ? `${v.time} ${v.time_unit === 'h' ? 'h' : v.time_unit === 'm' ? 'min' : 's'}` : '', v.temp_c ? `${v.temp_c}°C` : ''].filter(Boolean).join(', ');
+  return [`${v.session_id}: ${v.date_utc}`, `${v.method}${v.kind ? ` (${v.kind})` : ''} on ${v.coffee}`, recipe, stars(v.rating), taste ? `taste ${taste}` : '',
+    v.flavor_notes ? `flavors ${v.flavor_notes.join(', ')}` : '', v.notes ? `"${clip(v.notes, 300)}"` : '',
+    `seen by ${whoLabel(v.who_sees)}${v.has_photo ? ', has a photo' : ''}`].filter(Boolean).join(' · ');
 }
 
 // ---- building a session the way the Log does
@@ -313,17 +352,29 @@ async function runTool(name, args, c) {
 
   if (name === 'get_my_coffees') {
     const sh = await pull(), kind = args.kind || 'all', limit = Math.min(100, Math.max(1, Number(args.limit) || 30));
-    const last = new Map(), count = new Map();
-    sh.brews.forEach(b => { const k = String(b.beanId); count.set(k, (count.get(k) || 0) + 1); if (!last.has(k)) last.set(k, b); });
+    const last = new Map(), best = new Map(), count = new Map();
+    sh.brews.forEach(b => {   // (newest first: the first is the last one, and the first of the top rating is the newest best)
+      const k = String(b.beanId); count.set(k, (count.get(k) || 0) + 1); if (!last.has(k)) last.set(k, b);
+      if (Number(b.rating) > 0 && (!best.has(k) || Number(b.rating) > Number(best.get(k).rating))) best.set(k, b);
+    });
+    const brief = l => l ? { session_id: String(l.id), date: l.date, date_utc: utc(l.date), method: l.method, kind: l.sub || undefined, recipe: recipeLine(l, W) || undefined,
+      ratio: ratioOf(l) || undefined, rating: Number(l.rating) || undefined } : undefined;
     const list = sh.beans.filter(b => kind === 'all' || (b.kind === 'tea' ? 'tea' : 'coffee') === kind)
-      .map(b => ({ b, l: last.get(String(b.id)) }))
+      .map(b => ({ b, l: last.get(String(b.id)), t: best.get(String(b.id)) }))
       .sort((x, y) => String((y.l && y.l.date) || y.b.date).localeCompare(String((x.l && x.l.date) || x.b.date)))
       .slice(0, limit)
-      .map(({ b, l }) => ({ coffee_id: String(b.id), kind: b.kind === 'tea' ? 'tea' : 'coffee', roaster: b.roaster || undefined, name: b.name, origin: b.origin || undefined,
-        variety: b.variety || undefined, process: b.process || undefined, roast: b.roast || undefined, roast_date: b.roastDate || undefined, tea_type: b.teaType || undefined,
-        sessions: count.get(String(b.id)) || 0, last_session: l ? { date: l.date, method: l.method, recipe: recipeLine(l, W) || undefined, rating: Number(l.rating) || undefined } : undefined }));
+      .map(({ b, l, t }) => ({ coffee_id: String(b.id), kind: b.kind === 'tea' ? 'tea' : 'coffee', roaster: b.roaster || undefined, name: b.name, owner: ownerOf(b, sh) || undefined,
+        origin: b.origin || undefined, variety: b.variety || undefined, process: b.process || undefined, roast: b.roast || undefined, roast_date: b.roastDate || undefined,
+        days_since_roast: daysSince(b.roastDate) ?? undefined, tea_type: b.teaType || undefined, sessions: count.get(String(b.id)) || 0,
+        last_session: brief(l), best_session: brief(t) }));
     if (!list.length) return ok('No coffees on their shelf yet. Add one with add_coffee.', { coffees: [] });
-    return ok(list.map(x => `${x.coffee_id}: ${[x.roaster, x.name].filter(Boolean).join(' ')}${x.origin ? ` (${x.origin})` : ''}, ${x.sessions} session${x.sessions === 1 ? '' : 's'}${x.last_session ? `, last ${String(x.last_session.date).slice(0, 10)} ${x.last_session.method}${x.last_session.recipe ? ` ${x.last_session.recipe}` : ''}` : ''}`).join('\n'), { coffees: list });
+    const brewLine = x => `${String(x.date_utc).slice(0, 10)} ${x.method}${x.kind ? ` (${x.kind})` : ''}${x.recipe ? `: ${x.recipe}` : ''}${x.rating ? `, ${x.rating}★` : ', no rating'}`;
+    const line = x => [`${x.coffee_id}: ${[x.roaster, x.name].filter(Boolean).join(' ')}${x.owner ? ` (${x.owner}'s)` : ''}`, x.tea_type, x.origin, x.variety, x.process,
+      x.roast ? `${x.roast} roast` : '', x.roast_date ? `roasted ${x.roast_date}${x.days_since_roast != null ? ` (${x.days_since_roast} days ago)` : ''}` : '',
+      `${x.sessions} session${x.sessions === 1 ? '' : 's'}`,
+      x.last_session ? `last ${brewLine(x.last_session)}${x.best_session && x.best_session.session_id === x.last_session.session_id ? ' (their best on it)' : ''}` : '',
+      x.best_session && (!x.last_session || x.best_session.session_id !== x.last_session.session_id) ? `best ${brewLine(x.best_session)}` : ''].filter(Boolean).join(' · ');
+    return ok(list.map(line).join('\n'), { coffees: list });
   }
 
   if (name === 'get_recent_sessions') {
@@ -331,7 +382,7 @@ async function runTool(name, args, c) {
     const m = args.method ? W.method(args.method) : '';
     const list = sh.brews.filter(b => (!args.coffee_id || String(b.beanId) === String(args.coffee_id)) && (!m || b.method === m)).slice(0, limit).map(b => sessionView(b, sh, W));
     if (!list.length) return ok('No sessions found.', { sessions: [] });
-    return ok(list.map(s => `${s.session_id}: ${String(s.date).slice(0, 16).replace('T', ' ')} ${s.method}${s.kind ? ` (${s.kind})` : ''} on ${s.coffee}${s.rating ? `, ${s.rating}★` : ''}`).join('\n'), { sessions: list });
+    return ok(list.map(sessionLine).join('\n'), { sessions: list });
   }
 
   if (name === 'add_coffee') {
@@ -340,14 +391,14 @@ async function runTool(name, args, c) {
     if (!cname) return fail('A coffee needs at least its name.');
     const sh = await pull();
     const same = sh.beans.find(b => lower(b.name) === lower(cname) && lower(b.roaster) === lower(roaster || (kind === 'tea' ? 'Unknown Brand' : 'Unknown Roaster')));
-    if (same) return ok(`Already on their shelf: ${beanLabel(same)} (coffee_id ${same.id}).`, { coffee_id: String(same.id), existing: true });
+    if (same) return ok(`Already on their shelf: ${beanLabel(same, sh)} (coffee_id ${same.id}).`, { coffee_id: String(same.id), existing: true });
     const id = `${Date.now()}`;
     const ev = { type: 'bean', kind, id, user: me, owner: me, actor: me, date: new Date().toISOString(), roaster: roaster || (kind === 'tea' ? 'Unknown Brand' : 'Unknown Roaster'), name: cname,
       variety: clip(args.variety, 80), origin: clip(args.origin, 80), process: clip(args.process, 60), roast: kind === 'tea' ? '' : clip(args.roast, 30),
       roastDate: /^\d{4}-\d{2}-\d{2}$/.test(String(args.roast_date || '')) ? String(args.roast_date) : '', likes: [], comments: [], wantToTry: [], via: 'claude',
       ...(kind === 'tea' ? { teaType: (deps.vocab.teaTypes || []).find(t => lower(t) === lower(args.tea_type)) || '', ingredients: [] } : {}) };
     await push(ev);
-    return ok(`Added ${beanLabel(ev)} to their shelf (coffee_id ${id}).`, { coffee_id: id, existing: false });
+    return ok(`Added ${beanLabel(ev, null)} to their shelf (coffee_id ${id}).`, { coffee_id: id, existing: false });
   }
 
   if (name === 'log_session' || name === 'update_session') {
@@ -355,7 +406,7 @@ async function runTool(name, args, c) {
     let base, isNew = name === 'log_session';
     if (isNew) {
       const bean = sh.bean(args.coffee_id);
-      if (!bean) return fail(`There's no coffee ${clip(args.coffee_id, 40)} on their shelf. Use get_my_coffees, or add it with add_coffee.`);
+      if (!bean) return fail(`There's no coffee ${clip(args.coffee_id, 40)} they can see. Use get_my_coffees, or add it with add_coffee.`);
       const lastS = sh.brews[0] || {};
       base = { type: 'brew', id: `${Date.now()}`, beanId: String(bean.id), date: new Date().toISOString(), method: '', grind: '', dose: 0, yield: 0, time: 0,
         acidity: 5, sweetness: 5, body: 5, finish: 5, balance: 5, bitterness: 5, tasted: [], flavorNotes: {}, flavors: '', isMaster: false, masterProfile: null, notes: '',
@@ -366,14 +417,14 @@ async function runTool(name, args, c) {
       const cur = sh.brew(args.session_id);
       if (!cur) return fail(`There's no session ${clip(args.session_id, 40)} of theirs. Use get_recent_sessions to find it.`);
       base = { ...cur, type: 'brew' };
-      if (args.coffee_id !== undefined) { const b2 = sh.bean(args.coffee_id); if (!b2) return fail(`There's no coffee ${clip(args.coffee_id, 40)} on their shelf.`); base.beanId = String(b2.id); }
+      if (args.coffee_id !== undefined) { const b2 = sh.bean(args.coffee_id); if (!b2) return fail(`There's no coffee ${clip(args.coffee_id, 40)} they can see.`); base.beanId = String(b2.id); }
     }
     const bean = sh.bean(base.beanId);
     const { ev, warn } = brewFrom(args, base, { W, me, bean });
     if (!ev.method) return fail('Which method was it? (Espresso, Pour Over, French Press…)');
     await push(ev);
     const whoL = { everyone: 'Everyone', friends: 'Friends', only_me: 'Only them' }[ev.audience] || ev.audience;
-    const line = [`${isNew ? 'Logged' : 'Updated'}: ${ev.method}${ev.sub ? ` (${ev.sub})` : ''} on ${beanLabel(bean)}`, recipeLine(ev, W), ev.rating ? `${ev.rating}★` : ''].filter(Boolean).join(', ');
+    const line = [`${isNew ? 'Logged' : 'Updated'}: ${methodName(ev)} on ${beanLabel(bean, sh)}`, recipeLine(ev, W), stars(ev.rating)].filter(Boolean).join(', ');
     const text = `${line}.\nWho sees it: ${whoL}${ev.audience !== 'only_me' ? ` (notes: ${ev.noteAudience === 'everyone' ? 'Everyone' : 'Friends'}, photo: ${ev.photoAudience === 'everyone' ? 'Everyone' : 'Friends'})` : ''}.` +
       `\nsession_id ${ev.id}. ${isNew ? 'To add a photo, call add_photo.' : ''}${warn.length ? `\nNote: ${warn.join(' ')}` : ''}`;
     return ok(text, { session_id: String(ev.id), link: link(ev.id), session: sessionView(ev, sh, W) });
@@ -385,7 +436,7 @@ async function runTool(name, args, c) {
     const uid = jwtSub(token);
     if (!uid) return fail('Sign in to Dialed In again.');
     const nonce = b64u(crypto.getRandomValues(new Uint8Array(6)));
-    const label = clip(`${brew.method}${brew.sub ? ` (${brew.sub})` : ''} · ${beanLabel(sh.bean(brew.beanId))}`, 70);
+    const label = clip(`${methodName(brew)} · ${beanLabel(sh.bean(brew.beanId), sh)}`, 70);
     const ticket = await makeTicket(deps.secret, { u: uid, s: String(brew.id), n: nonce.replace(/[^A-Za-z0-9]/g, 'x'), e: c.nowS + 86400, l: label });
     const upload = `${pub}/photo/${ticket}`, tap = `${site}/photo/#${ticket}`;
     return ok(`Photo for ${label}. Two ways, both good for a day:\n1. Upload the image file (JPEG or PNG, under 10 MB; best at about 1600 px on the long side) with an HTTP PUT of its bytes:\n   curl -sS -X PUT --data-binary @photo.jpg -H "Content-Type: image/jpeg" "${upload}"\n   The answer is {"ok":true,…} when it's in.\n2. Or give the person this link to tap and pick the photo: ${tap}`,
