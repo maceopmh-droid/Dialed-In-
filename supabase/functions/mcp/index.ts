@@ -40,7 +40,7 @@ function asUser(uid: string) {
   };
 }
 
-async function putPhoto(name: string, bytes: Uint8Array, mime: string) {
+async function putPhoto(name: string, bytes: Uint8Array<ArrayBuffer>, mime: string) {
   const r = await fetch(`${BASE}/storage/v1/object/photos/${name.split('/').map(encodeURIComponent).join('/')}`, {
     method: 'POST', headers: { apikey: SERVICE, Authorization: `Bearer ${SERVICE}`, 'Content-Type': mime, 'x-upsert': 'true' }, body: bytes });
   if (!r.ok) throw new Error(`storage ${r.status}`);
