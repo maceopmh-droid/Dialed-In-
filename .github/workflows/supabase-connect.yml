@@ -40,23 +40,6 @@ jobs:
         if: success() || failure()
         run: |
           set +e
-          F="https://$PROJECT_REF.supabase.co/functions/v1/mcp"; A="https://$PROJECT_REF.supabase.co"; fails=0
           sleep 5
-          {
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$F" -H 'Content-Type: application/json' --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}')
-            hdr=$(curl -s -D - -o /dev/null -X POST "$F" -H 'Content-Type: application/json' --data '{}' | tr -d '\r' | grep -i '^www-authenticate:')
-            if [ "$code" = "401" ] && echo "$hdr" | grep -q "resource_metadata=\"$F/.well-known/oauth-protected-resource\""; then echo "PASS no sign-in: 401, pointing to where to sign in"; else echo "FAIL no sign-in: $code"; fails=$((fails+1)); fi
-            m=$(curl -s "$F/.well-known/oauth-protected-resource")
-            if echo "$m" | grep -q "\"resource\":\"$F\"" && echo "$m" | grep -q "\"authorization_servers\":\[\"$A/auth/v1\"\]"; then echo "PASS where to sign in: the connector and its sign-in server"; else echo "FAIL where to sign in"; fails=$((fails+1)); fi
-            d=$(curl -s -w ' %{http_code}' "$A/.well-known/oauth-authorization-server/auth/v1")
-            echo "sign-in server description: ${d##* }"
-            for k in authorization_endpoint token_endpoint registration_endpoint; do
-              if echo "$d" | grep -q "\"$k\""; then echo "PASS it lists $k"; else echo "FAIL it doesn't list $k"; fails=$((fails+1)); fi
-            done
-            echo "$d" | grep -q '"S256"' && echo "PASS PKCE (S256)" || { echo "FAIL no S256"; fails=$((fails+1)); }
-            p=$(curl -s -o /dev/null -w '%{http_code}' "https://maceopmh-droid.github.io/Dialed-In-/oauth/consent/")
-            echo "the consent page on the website: $p (200 once it's on main)"
-            echo "$fails failed"
-          } | tee "$RUNNER_TEMP/k.txt"
-          bash supabase/report.sh "What Claude will see" "$RUNNER_TEMP/k.txt"
-          grep -q '^0 failed$' "$RUNNER_TEMP/k.txt"
+          python3 supabase/connect_check.py 2>&1 | tee "$RUNNER_TEMP/k.txt"; rc=${PIPESTATUS[0]}
+          bash supabase/report.sh "What Claude will see" "$RUNNER_TEMP/k.txt"; exit $rc
