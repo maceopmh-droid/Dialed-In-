@@ -107,6 +107,18 @@ end $$;
 create table if not exists internal.rate_log (profile_id uuid not null, kind text not null, at timestamptz not null default now());
 alter table internal.rate_log enable row level security;
 revoke all on internal.rate_log from public, anon, authenticated;
+-- v21.17: drafts from the Claude connector. Claude drafts a session (draft_session), the person sees the preview, and only
+-- their yes posts it (post_draft). The connector reads and writes these as the database owner; nobody's sign-in can.
+create table if not exists internal.connector_drafts (
+  id             text primary key,
+  owner_id       uuid not null references auth.users (id) on delete cascade,
+  data           jsonb not null,
+  created_at     timestamptz not null default now(),
+  posted_session text,
+  posted_at      timestamptz
+);
+alter table internal.connector_drafts enable row level security;
+revoke all on internal.connector_drafts from public, anon, authenticated;
 create index if not exists rate_log_recent on internal.rate_log (profile_id, kind, at);
 create or replace function internal.rate_hit(pid uuid, what text) returns void
 language plpgsql security definer set search_path = public as $$

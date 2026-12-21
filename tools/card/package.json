@@ -1,0 +1,12 @@
+{
+  "name": "dialed-in-card",
+  "private": true,
+  "description": "Builds the Dialed In card for Claude (an MCP App) into supabase/functions/_shared/card.mjs: npm ci && node build.mjs (--check to compare).",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/ext-apps": "1.7.5",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.1.12",
+    "esbuild": "0.25.11"
+  }
+}

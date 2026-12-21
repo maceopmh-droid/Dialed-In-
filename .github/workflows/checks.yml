@@ -24,6 +24,8 @@ jobs:
         run: node tools/learn_ids.js --check
       - name: "Claude connector (v21.17): its methods, kinds and flavor words match the app's"
         run: node tools/connector_vocab.js --check
+      - name: "Claude connector: the in-chat card (card.mjs) is built from tools/card"
+        run: cd tools/card && npm ci --no-audit --no-fund && node build.mjs --check
 
   privacy:
     name: database privacy rules

@@ -7,6 +7,7 @@
 import postgres from 'npm:postgres@3.4.4';
 import { handleMcp } from '../_shared/mcp_http.mjs';
 import vocab from '../_shared/vocab.mjs';
+import card from '../_shared/card.mjs';
 
 const BASE = Deno.env.get('SUPABASE_URL')!;
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -46,7 +47,31 @@ async function putPhoto(name: string, bytes: Uint8Array<ArrayBuffer>, mime: stri
   if (!r.ok) throw new Error(`storage ${r.status}`);
 }
 
+// drafts (draft_session → post_draft), kept here so a draft can't change between the preview and the post
+const drafts = {
+  save: async (uid: string, id: string, data: unknown) => {
+    await sql`insert into internal.connector_drafts (id, owner_id, data) values (${id}, ${uid}, ${sql.json(data as never)}) on conflict (id) do nothing`;
+    await sql`delete from internal.connector_drafts where created_at < now() - interval '7 days'`;
+  },
+  get: async (uid: string, id: string) => {
+    // deno-lint-ignore no-explicit-any
+    const r: any[] = await sql`select data, created_at, posted_session from internal.connector_drafts where id = ${id} and owner_id = ${uid}`;
+    return r[0] ? { data: r[0].data, created_at: new Date(r[0].created_at).toISOString(), posted_session: r[0].posted_session } : null;
+  },
+  patch: async (uid: string, id: string, obj: unknown) => { await sql`update internal.connector_drafts set data = data || ${sql.json(obj as never)} where id = ${id} and owner_id = ${uid}`; },
+  posted: async (uid: string, id: string, sid: string) => { await sql`update internal.connector_drafts set posted_session = ${sid}, posted_at = now() where id = ${id} and owner_id = ${uid}`; },
+};
+
+// short-lived links to photos, as the person (storage's own rules decide)
+async function sign(token: string, names: string[], seconds: number) {
+  const r = await fetch(`${BASE}/storage/v1/object/sign/photos`, { method: 'POST', headers: { apikey: ANON, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: seconds, paths: names }) });
+  if (!r.ok) return names.map(() => null);
+  const j = await r.json();
+  // deno-lint-ignore no-explicit-any
+  return names.map((n, k) => { const x: any = (Array.isArray(j) ? j : []).find((y: any) => y && y.path === n) || (Array.isArray(j) ? j[k] : null); return x && x.signedURL && !x.error ? `${BASE}/storage/v1${x.signedURL[0] === '/' ? '' : '/'}${x.signedURL}` : null; });
+}
+
 Deno.serve((req) => handleMcp(req, {
-  publicUrl: `${BASE}/functions/v1/mcp`, authServer: `${BASE}/auth/v1`, site: SITE, vocab, rpc, asUser, putPhoto,
+  publicUrl: `${BASE}/functions/v1/mcp`, authServer: `${BASE}/auth/v1`, site: SITE, vocab, rpc, asUser, putPhoto, drafts, sign, card,
   secret: `dialed-in-photo-ticket:${SERVICE}`,
 }));

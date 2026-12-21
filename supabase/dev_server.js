@@ -175,9 +175,21 @@ async function handle(req, res) {
       psql(`insert into storage.objects (bucket_id, name, owner) values ('photos', ${lit(name)}, null) on conflict (bucket_id, name) do nothing;`);
       const file = path.join(FILES, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(bytes)); stats.uploads++;
     };
+    const drafts = {
+      save: async (uid, id, data) => { psql(`insert into internal.connector_drafts (id, owner_id, data) values (${lit(id)}, ${lit(uid)}, ${lit(data)}) on conflict (id) do nothing;`); },
+      get: async (uid, id) => { const o = psql(`select coalesce((select jsonb_build_object('data', data, 'created_at', created_at, 'posted_session', posted_session) from internal.connector_drafts where id = ${lit(id)} and owner_id = ${lit(uid)})::text, '');`); return o ? JSON.parse(o) : null; },
+      patch: async (uid, id, obj) => { psql(`update internal.connector_drafts set data = data || ${lit(obj)} where id = ${lit(id)} and owner_id = ${lit(uid)};`); },
+      posted: async (uid, id, sid) => { psql(`update internal.connector_drafts set posted_session = ${lit(sid)}, posted_at = now() where id = ${lit(id)} and owner_id = ${lit(uid)};`); },
+    };
+    const sign = async (token, names, seconds) => {
+      const r = await fetch(`${base}/storage/v1/object/sign/photos`, { method: 'POST', headers: { apikey: 'dev', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ expiresIn: seconds, paths: names }) });
+      const j = r.ok ? await r.json() : [];
+      return names.map((n, k) => { const x = (Array.isArray(j) ? j : []).find(y => y && y.path === n) || j[k]; return x && x.signedURL && !x.error ? `${base}/storage/v1${x.signedURL}` : null; });
+    };
+    let card = ''; try { card = (await import(path.join(__dirname, 'functions', '_shared', 'card.mjs'))).default; } catch (e) { card = ''; }
     global.__mcpSecret = global.__mcpSecret || crypto.randomBytes(24).toString('hex');
     const out = await handleMcp(request, { publicUrl: base + '/functions/v1/mcp', authServer: base + '/auth/v1', site: arg('site', 'http://localhost:' + arg('static-port', 8080)),
-      vocab, rpc, asUser, putPhoto, secret: global.__mcpSecret });
+      vocab, rpc, asUser, putPhoto, drafts, sign, card, secret: global.__mcpSecret });
     const headers = { ...CORS }; out.headers.forEach((v, k) => { headers[k] = v; });
     res.writeHead(out.status, headers); res.end(Buffer.from(await out.arrayBuffer()));
     return;
