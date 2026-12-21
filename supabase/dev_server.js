@@ -106,6 +106,7 @@ async function handle(req, res) {
   // -- development helpers (not part of Supabase)
   if (url.pathname === '/__dev/code') return send(res, 200, { code: codes.get(String(url.searchParams.get('email') || '').toLowerCase()) || null });
   if (url.pathname === '/__dev/stats') return send(res, 200, stats);
+  if (url.pathname === '/__dev/mcp_log' && process.argv.includes('--allow-sql')) return send(res, 200, global.__mcpLog || []);   // v21.17: what the connector logged
   if (url.pathname === '/__dev/sql' && process.argv.includes('--allow-sql')) { try { return send(res, 200, { out: psql(raw.toString()) }); } catch (e) { return send(res, 400, pgError(e).body); } }
 
   // -- sign-in by email code
@@ -189,7 +190,7 @@ async function handle(req, res) {
     let card = ''; try { card = (await import(path.join(__dirname, 'functions', '_shared', 'card.mjs'))).default; } catch (e) { card = ''; }
     global.__mcpSecret = global.__mcpSecret || crypto.randomBytes(24).toString('hex');
     const out = await handleMcp(request, { publicUrl: base + '/functions/v1/mcp', authServer: base + '/auth/v1', site: arg('site', 'http://localhost:' + arg('static-port', 8080)),
-      vocab, rpc, asUser, putPhoto, drafts, sign, card, secret: global.__mcpSecret });
+      vocab, rpc, asUser, putPhoto, drafts, sign, card, secret: global.__mcpSecret, log: o => { (global.__mcpLog = global.__mcpLog || []).push(o); if (global.__mcpLog.length > 500) global.__mcpLog.shift(); } });
     const headers = { ...CORS }; out.headers.forEach((v, k) => { headers[k] = v; });
     res.writeHead(out.status, headers); res.end(Buffer.from(await out.arrayBuffer()));
     return;

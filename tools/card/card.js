@@ -4,6 +4,22 @@
 import { App, applyDocumentTheme, applyHostStyleVariables, applyHostFonts } from '@modelcontextprotocol/ext-apps/app-with-deps';
 
 const app = new App({ name: 'Dialed In', version: '1.0.0' }, {}, { autoResize: true });
+
+// how far the card gets on the person's screen (the connector logs it; nothing personal: a step name, sizes, the host's
+// name). The address is filled in by the connector when it hands Claude this page.
+const BEACON = '%%BEACON%%', VID = Math.random().toString(36).slice(2, 8);
+function beacon(s, extra) {
+  if (!/^https:\/\/|^http:\/\/localhost[:/]/.test(BEACON)) return;
+  try {
+    const q = new URLSearchParams({ s, v: VID, w: String(innerWidth), h: String(innerHeight), dh: String(Math.round(document.documentElement.scrollHeight)), ...(extra || {}) });
+    new Image().src = `${BEACON}?${q}`;
+  } catch (e) { /* never in the way */ }
+}
+beacon('js');
+addEventListener('error', e => beacon('error', { e: String((e && e.message) || e).slice(0, 120) }));
+addEventListener('unhandledrejection', e => beacon('error', { e: String((e && e.reason && e.reason.message) || (e && e.reason) || '').slice(0, 120) }));
+// tell the host the card's height after every draw (autoResize does too; this is in case a host misses it)
+const sizeUp = () => { try { app.sendSizeChanged({ height: Math.ceil(document.documentElement.getBoundingClientRect().height) }); } catch (e) {} };
 const root = document.getElementById('root');
 let card = null, busy = false, error = '';
 
@@ -104,9 +120,15 @@ function applyContext(ctx) {
 
 app.ontoolresult = r => {
   const sc = r && r.structuredContent;
-  if (sc && sc.card) { card = sc.card; error = ''; render(); }
+  beacon('result', { e: sc && sc.card ? sc.card.state : 'nocard' });
+  if (sc && sc.card) { card = sc.card; error = ''; render(); sizeUp(); beacon('drawn'); setTimeout(() => { sizeUp(); beacon('later'); }, 2000); }
   else if (r && r.isError) root.innerHTML = `<div class="card"><div class="err">${esc((r.content && r.content[0] && r.content[0].text) || 'Something went wrong.')}</div></div>`;
 };
 app.onhostcontextchanged = applyContext;
 if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-(async () => { await app.connect(); applyContext(app.getHostContext()); })().catch(() => {});
+(async () => {
+  await app.connect();
+  const ctx = app.getHostContext() || {}, hv = app.getHostVersion() || {}, cd = ctx.containerDimensions || {};
+  applyContext(ctx);
+  beacon('connected', { p: String(ctx.platform || ''), m: String(ctx.displayMode || ''), t: String(ctx.theme || ''), cw: String(cd.width || cd.maxWidth || ''), ch: String(cd.height || cd.maxHeight || ''), hn: String(hv.name || ''), hv: String(hv.version || '') });
+})().catch(e => beacon('error', { e: 'connect: ' + String((e && e.message) || e).slice(0, 100) }));

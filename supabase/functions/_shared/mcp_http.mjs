@@ -29,6 +29,7 @@
 
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const MAX_PHOTO = 10 * 1024 * 1024;
+const GIF = Uint8Array.from(atob('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'), c => c.charCodeAt(0));
 
 const json = (status, body, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -74,7 +75,7 @@ const brewerOf = x => { const k = lower(x).replace(/\s+brewer$/, ''); if (!k) re
 const TASTE = [['acidity', 'acidity'], ['sweetness', 'sweetness'], ['body', 'body'], ['finish', 'finish'], ['bitterness', 'bitterness'], ['clarity', 'balance']];
 
 const INSTRUCTIONS = `Dialed In is the person's coffee (and tea) log, shared with their friends in a feed. Use these tools to log what they brewed or drank, in their own account.
-- Nothing goes to their feed without their yes. To log, call draft_session: it saves nothing and returns a preview (shown as a card where you can show one). Show them the preview. If there's no rating, ask for one (don't turn words like "awesome" into stars). Call post_draft only after they tap Post or say yes; never in the same turn as their description unless they told you to post it. To change something, call draft_session again with the draft_id and only what changes, and show the new preview.
+- Nothing goes to their feed without their yes. To log, call draft_session: it saves nothing and returns a preview (shown as a card where Claude can show one). Always also write the draft out in your reply, short (coffee, recipe, rating or "no rating yet", who sees it, photo): the card doesn't show on every device. If there's no rating, ask for one (don't turn words like "awesome" into stars). Call post_draft only after they tap Post or say yes; never in the same turn as their description unless they told you to post it. To change something, call draft_session again with the draft_id and only what changes, and show the new preview.
 - Find the coffee with get_my_coffees (match roaster and name loosely: spoken names can come out wrong, like "sun gas" for Sunergos). If it isn't there, put it in the draft as new_coffee; from a photo of the bag, read the roaster, name, origin, variety, process, roast level and roast date.
 - Use only what they said or what is clearly on the bag. Never make up numbers. If the method isn't clear, ask. A rating is out of 5, in half steps.
 - Taste sliders are 1 to 10, 5 in the middle: acidity (flat to bright), sweetness (dry to syrupy), body (thin to heavy), finish (short to lingering), bitterness (clean to harsh), clarity (muddy to crystal clear). Set only the ones they described. Flavor notes: the wheel's words where they fit (Blueberry, Lemon, Jasmine, Caramel, Milk chocolate, Hazelnut, Sour, Bitter and so on). Vague words ("some fruits") stay in their notes and don't become a flavor note.
@@ -302,6 +303,15 @@ export async function handleMcp(request, deps) {
       resource_name: 'Dialed In', resource_documentation: `${site}/support.html#claude` }, { 'Cache-Control': 'max-age=300' });
   }
 
+  // the card's beacon: how far the card got on the person's screen (loaded, connected, got its data, drawn, its size).
+  // Only these fields, numbers and short words; nothing about the person. Answers with a 1×1 picture (the card sends it as one).
+  if (sub === '/beacon') {
+    const q = url.searchParams, pick = {};
+    ['s', 'v', 'w', 'h', 'dh', 'cw', 'ch', 'p', 'm', 't', 'hn', 'hv', 'gl', 'e'].forEach(k => { const x = q.get(k); if (x !== null) pick[k] = clip(x, k === 'e' ? 140 : 40).replace(/[^\w .:,;()\/'"=+-]/g, ''); });
+    if (deps.log) deps.log({ card: pick });
+    return new Response(GIF, { status: 200, headers: { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } });
+  }
+
   // a photo through its ticket: GET says which session (for the photo page), PUT/POST brings the picture
   const pm = /^\/photo\/([A-Za-z0-9_.-]+)$/.exec(sub);
   if (pm) {
@@ -351,6 +361,11 @@ export async function handleMcp(request, deps) {
   let body; try { body = await request.json(); } catch (e) { return json(400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }); }
   const batch = Array.isArray(body), msgs = batch ? body : [body];
   const replies = [];
+  if (deps.log) msgs.forEach(m => { if (!m || typeof m.method !== 'string') return;
+    const pr = m.params || {}, ex = pr.capabilities && pr.capabilities.extensions, ui = ex && ex['io.modelcontextprotocol/ui'];
+    deps.log({ rpc: m.method, tool: m.method === 'tools/call' ? clip(pr.name, 40) : undefined, uri: m.method === 'resources/read' ? clip(pr.uri, 60) : undefined,
+      client: m.method === 'initialize' && pr.clientInfo ? clip(`${pr.clientInfo.name || ''}/${pr.clientInfo.version || ''}`, 60) : undefined,
+      apps: m.method === 'initialize' ? (ui ? clip(JSON.stringify(ui), 120) : 'no') : undefined }); });
   for (const m of msgs) {
     if (!m || m.jsonrpc !== '2.0' || typeof m.method !== 'string') { replies.push({ jsonrpc: '2.0', id: m && m.id !== undefined ? m.id : null, error: { code: -32600, message: 'Invalid request' } }); continue; }
     if (m.id === undefined || m.id === null) continue;   // a notification: nothing to answer
@@ -375,7 +390,7 @@ async function answer(m, ctx) {
   if (m.method === 'resources/templates/list') return { resourceTemplates: [] };
   if (m.method === 'resources/read') {
     if (!m.params || m.params.uri !== CARD_URI || !ctx.deps.card) throw Object.assign(new Error('Resource not found'), { code: -32002 });
-    return { contents: [{ uri: CARD_URI, mimeType: CARD_MIME, text: ctx.deps.card, _meta: cardMeta }] };
+    return { contents: [{ uri: CARD_URI, mimeType: CARD_MIME, text: ctx.deps.card.split('%%BEACON%%').join(`${ctx.pub}/beacon`), _meta: cardMeta }] };
   }
   if (m.method === 'prompts/list') return { prompts: [] };
   if (m.method !== 'tools/call') throw Object.assign(new Error(`Unknown method ${m.method}`), { code: -32601 });
@@ -476,7 +491,7 @@ async function runTool(name, args, c) {
       `when: ${ev.date ? timeIn(ev.date, o.tz) : 'when it\'s posted'}`,
       `${seenBy(ev.audience, ev.noteAudience, ev.photoAudience)} · photo: ${p ? 'attached' : 'none'}`
     ].filter(Boolean);
-    if (o.state === 'draft') lines.push(`Show them this preview.${card.rating ? '' : ' There\'s no rating yet: ask for one.'} Post it with post_draft only after they say yes (or tap Post on the card).`);
+    if (o.state === 'draft') lines.push(`Write this draft out for them in your reply, short (a card may not show on their device).${card.rating ? '' : ' There\'s no rating yet: ask for one.'} Post it with post_draft only after they say yes (or tap Post on the card).`);
     else lines.push(`Link: ${link(ev.id)}${p ? '' : '. To add a photo: add_photo.'}`);
     if (o.warn && o.warn.length) lines.push(`Note: ${o.warn.join(' ')}`);
     return { card, text: lines.join('\n') };

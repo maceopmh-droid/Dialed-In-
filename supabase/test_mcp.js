@@ -97,7 +97,7 @@ const dbCount = async q => Number((((await http('/__dev/sql', { method: 'POST', 
     ok(tdef('draft_session').annotations.readOnlyHint === true && tdef('post_draft').annotations.idempotentHint === true, 'draft_session is marked as saving nothing; post_draft as safe to repeat');
     ok(['draft_session', 'post_draft', 'update_session'].every(n => tdef(n)._meta && tdef(n)._meta.ui && tdef(n)._meta.ui.resourceUri === 'ui://dialed-in/session-card' && tdef(n)._meta['ui/resourceUri'] === 'ui://dialed-in/session-card'), 'drafting, posting and fixing show the card');
     const ins = init.body.result.instructions;
-    ok(/Nothing goes to their feed without their yes/.test(ins) && /ask for one/.test(ins) && /Call post_draft only after they tap Post or say yes; never in the same turn/.test(ins) && /stay in their notes/.test(ins) && /ask before using it/.test(ins), 'the instructions: draft first, ask for a missing rating, post only on a yes, vague words stay in notes, ask about an odd photo');
+    ok(/Nothing goes to their feed without their yes/.test(ins) && /Always also write the draft out in your reply/.test(ins) && /ask for one/.test(ins) && /Call post_draft only after they tap Post or say yes; never in the same turn/.test(ins) && /stay in their notes/.test(ins) && /ask before using it/.test(ins), 'the instructions: draft first, ask for a missing rating, post only on a yes, vague words stay in notes, ask about an odd photo');
     ok(init.body.result.capabilities.resources, 'it says it has resources (the card)');
     const rl = await mcp(rosa, 'resources/list');
     const res = rl.body.result.resources[0];
@@ -106,6 +106,15 @@ const dbCount = async q => Number((((await http('/__dev/sql', { method: 'POST', 
     const rc = rr.body.result && rr.body.result.contents[0];
     ok(rc && rc.mimeType === 'text/html;profile=mcp-app' && /^<!DOCTYPE html>/.test(rc.text) && /Dialed In/.test(rc.text) && rc.text.length > 100000 && rc._meta.ui.csp.resourceDomains[0] === API && rc._meta.ui.prefersBorder === false, 'reading it gives the page, with the SDK inside and photos allowed from storage only (' + (rc ? Math.round(rc.text.length / 1024) + ' KB' : 'none') + ')');
     ok(!/<script[^>]+src=/i.test(rc.text) && !/https?:\/\/(unpkg|cdn)/i.test(rc.text), 'the card loads nothing from outside');
+    ok(!rc.text.includes('%%BEACON%%') && rc.text.includes(MCP + '/beacon'), 'the card gets its beacon address');
+    const bc = await fetch(M('/beacon?s=drawn&v=abc123&w=390&h=0&dh=612&p=mobile&e=' + encodeURIComponent('<script>x</script> rosa@example.test')));
+    ok(bc.status === 200 && bc.headers.get('content-type') === 'image/gif', 'the beacon answers with a tiny picture');
+    if (!DENO) {
+      const lg = (await http('/__dev/mcp_log', { method: 'GET' })).body;
+      const last = lg.filter(x => x.card).pop();
+      ok(last && last.card.s === 'drawn' && last.card.h === '0' && last.card.dh === '612' && !/[<>@]/.test(last.card.e), 'the beacon logs the step and sizes, with odd characters taken out: ' + JSON.stringify(last && last.card));
+      ok(lg.some(x => x.rpc === 'initialize' && x.client === 'test/1' && x.apps === 'no') && lg.some(x => x.rpc === 'resources/read' && x.uri === 'ui://dialed-in/session-card') && !JSON.stringify(lg).includes(rosa.split('.')[1]), 'calls are logged by name, with whether the client says it shows cards, and never a sign-in');
+    }
     const bad2 = await mcp(rosa, 'resources/read', { uri: 'ui://dialed-in/other' });
     ok(bad2.body.error && bad2.body.error.code === -32002, 'any other resource: not found');
     ok(list.body.result.tools.every(t => t.inputSchema && t.inputSchema.type === 'object' && t.annotations), 'every tool has a schema and hints');
@@ -234,7 +243,7 @@ const dbCount = async q => Number((((await http('/__dev/sql', { method: 'POST', 
     let d = await tool(rosa, 'draft_session', { coffee_id: dc, method: 'Pour Over', brewer: 'chemex', dose_g: 20, yield_g: 300, time_s: 210, taste: { acidity: 6, sweetness: 7 }, flavor_notes: ['Cherry', 'some fruits'], notes: 'Sweet and clean', timezone: 'America/Chicago' });
     const did = d && d.structuredContent && d.structuredContent.draft_id, dcard = d && d.structuredContent && d.structuredContent.card;
     ok(/^d[a-z0-9]{10}$/.test(did || '') && dcard && dcard.state === 'draft' && dcard.rating === 0 && dcard.photo.state === 'none', 'a draft: an id and a card in the draft state');
-    ok(/^Draft, not posted yet \(draft_id d[a-z0-9]{10}\)\.\nPour Over, Chemex on Made-up Roasters Draft Test\n20 g → 300 g \(1:15\.0\), 210 s · No rating yet\ntaste acidity 6, sweetness 7\nflavors Cherry, some fruits\nnotes "Sweet and clean"\nwhen: when it's posted\nseen by .* · photo: none\nShow them this preview\. There's no rating yet: ask for one\. Post it with post_draft only after they say yes/.test(textOf(d)), 'the preview in words: coffee, recipe, no rating yet, taste, flavors, notes, when, who sees, photo, and what to do next:\n' + textOf(d));
+    ok(/^Draft, not posted yet \(draft_id d[a-z0-9]{10}\)\.\nPour Over, Chemex on Made-up Roasters Draft Test\n20 g → 300 g \(1:15\.0\), 210 s · No rating yet\ntaste acidity 6, sweetness 7\nflavors Cherry, some fruits\nnotes "Sweet and clean"\nwhen: when it's posted\nseen by .* · photo: none\nWrite this draft out for them in your reply, short \(a card may not show on their device\)\. There's no rating yet: ask for one\. Post it with post_draft only after they say yes/.test(textOf(d)), 'the preview in words: coffee, recipe, no rating yet, taste, flavors, notes, when, who sees, photo, and what to do next:\n' + textOf(d));
     const after = { s: await dbCount("select count(*) from sessions;"), c: await dbCount("select count(*) from coffees;"), ev: (await pull(rosa)).length };
     ok(before.s === after.s && before.c === after.c && before.ev === after.ev, `a draft saves nothing: sessions ${before.s} → ${after.s}, coffees ${before.c} → ${after.c}, her feed ${before.ev} → ${after.ev}`);
     r = await tool(rosa, 'post_draft', { draft_id: 'dzzzzzzzzzz' });

@@ -73,5 +73,6 @@ async function sign(token: string, names: string[], seconds: number) {
 
 Deno.serve((req) => handleMcp(req, {
   publicUrl: `${BASE}/functions/v1/mcp`, authServer: `${BASE}/auth/v1`, site: SITE, vocab, rpc, asUser, putPhoto, drafts, sign, card,
+  log: (o: unknown) => console.log(JSON.stringify(o)),   // (the function's own log: which calls, and how far the card got; nothing personal)
   secret: `dialed-in-photo-ticket:${SERVICE}`,
 }));
