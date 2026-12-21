@@ -475,6 +475,9 @@ async function runTool(name, args, c) {
       grind: ev.grind || undefined, dose_g: Number(ev.dose) || undefined, yield_g: Number(ev.yield) || undefined, ratio: ratioOf(ev) || undefined,
       time: Number(ev.time) || undefined, time_unit: ev.timeUnit || (W.methods[ev.method] || {}).unit || 's', temp_c: Number(ev.temp) || undefined,
       labels: { dose: (W.methods[ev.method] || {}).dose, yield: (W.methods[ev.method] || {}).yield, time: (W.methods[ev.method] || {}).time },
+      fields: (() => { const p = W.methods[ev.method] || {}; return { grind: !p.noGrind, dose: !p.noNumbers, yield: !p.noNumbers, time: !p.noTime && !p.noNumbers, temp: (p.extras || []).includes('temp') }; })(),
+      // the flavor shape's six places (the app's names: clarity is balance), 5 where they weren't set, and which were set
+      shape: { values: Object.fromEntries(TASTE.map(([, k]) => [k, Number.isFinite(Number(ev[k])) ? Number(ev[k]) : 5])), set: TASTE.map(t => t[1]).filter(k => (Array.isArray(ev.tasted) ? ev.tasted : []).includes(k)) },
       rating: Number(ev.rating) || 0, taste, flavor_notes: notes.map(n => ({ name: n, family: W.family(n) || '', strength: Number((ev.flavorNotes || {})[n]) || 2 })),
       notes: ev.notes ? clip(ev.notes, 600) : '', who_sees: ev.audience, notes_seen_by: ev.noteAudience || 'friends', photo_seen_by: ev.photoAudience || 'friends',
       photo: { state: p ? 'attached' : 'none', url: url || undefined }, warnings: o.warn && o.warn.length ? o.warn : undefined };

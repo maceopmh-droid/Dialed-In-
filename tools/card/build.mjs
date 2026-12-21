@@ -1,5 +1,6 @@
 // Builds the Dialed In card for Claude (an MCP App) into supabase/functions/_shared/card.mjs: card.js with the MCP Apps
-// SDK bundled in (no outside scripts: Claude's frame only runs what's in the page), placed into card.html.
+// SDK bundled in (no outside scripts: Claude's frame only runs what's in the page) and the app's own flavor shape engine
+// (src/js/01-flavor-shape.js, so --check fails when the app's shape changes), placed into card.html.
 //   cd tools/card && npm ci && node build.mjs        (--check: fail if card.mjs is out of date)
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -8,7 +9,11 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', '..', 'supabase', 'functions', '_shared', 'card.mjs');
-const r = await build({ entryPoints: [path.join(here, 'card.js')], bundle: true, format: 'iife', minify: true, target: ['es2020', 'safari15'], write: false, legalComments: 'none', logLevel: 'error' });
+// the app's own flavor shape engine, as it is in the app (src/js/01-flavor-shape.js): the card's shape is the real one
+const shape = fs.readFileSync(path.join(here, '..', '..', 'src', 'js', '01-flavor-shape.js'), 'utf8');
+if (!/const FlavorShape = \(\(\) => \{/.test(shape)) throw new Error('src/js/01-flavor-shape.js has no FlavorShape');
+const r = await build({ entryPoints: [path.join(here, 'card.js')], bundle: true, format: 'iife', minify: true, target: ['es2020', 'safari15'], write: false, legalComments: 'none', logLevel: 'error',
+  banner: { js: shape } });
 const js = r.outputFiles[0].text.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 const html = fs.readFileSync(path.join(here, 'card.html'), 'utf8');
 if (!html.includes('/*CARD_SCRIPT*/')) throw new Error('card.html has no /*CARD_SCRIPT*/ spot');
