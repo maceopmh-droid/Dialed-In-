@@ -30,6 +30,10 @@ jobs:
   privacy:
     name: database privacy rules
     runs-on: ubuntu-latest
+    env:
+      # the app's week (goals, awards) runs on the members' clocks, Central time, like the local runs; on GitHub's UTC
+      # clock the weekly-goal check failed every Sunday evening (Monday 00:00–06:00 UTC)
+      TZ: America/Chicago
     services:
       postgres:
         image: postgres:16
